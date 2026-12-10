@@ -1,0 +1,101 @@
+﻿TÍNH GIÁ CHẬU LAN — BẢN JSON DÙNG CHUNG TRÊN VPS
+================================================
+
+CHẠY THỬ TRÊN MÁY
+1. Cài Node.js từ phiên bản 20 trở lên.
+2. Mở terminal trong thư mục dự án, chạy:
+      node server.js
+3. Mở http://127.0.0.1:3000
+   Không mở trực tiếp index.html và không dùng Live Server, vì cần API để đọc/ghi JSON.
+   Không cần npm install, không có thư viện máy chủ bên ngoài.
+
+Khi đang chỉnh sửa code trên máy, dùng npm run dev để máy chủ tự khởi động lại
+khi server.js thay đổi. Nếu chạy node server.js, cần dừng bằng Ctrl+C và chạy lại
+sau khi cập nhật phần máy chủ; tải lại trình duyệt riêng lẻ chưa cập nhật tiến trình Node.
+
+ADMIN
+- Vào tab Quản trị. Mật khẩu lần đầu: 1111.
+- Đổi mật khẩu trong mục Đổi mật khẩu admin.
+- Có thể thêm, sửa, ẩn hoặc xóa sản phẩm; thay đổi đơn giá, đơn vị, ảnh,
+  màu sắc, quy cách và mô tả nhận biết.
+- Công mỗi cây, công trọn gói, tỷ lệ cộng trên giá vốn, bước làm tròn và
+  tên cửa hàng được sửa trong Thông số tính giá.
+- Dữ liệu khởi tạo chỉ là ví dụ. Hãy thay bằng bảng giá và ảnh thật của cửa hàng.
+- Phiên đăng nhập kéo dài 12 giờ; khởi động lại máy chủ cần đăng nhập lại.
+
+ẢNH
+- Chỉ nhập link, không tải ảnh lên máy chủ ứng dụng.
+- Ưu tiên link mở thẳng ra ảnh, ví dụ https://i.postimg.cc/.../hoa.jpg.
+  Link trang bài đăng postimg.cc/... không phải lúc nào cũng dùng làm ảnh được.
+- Link Google Drive dạng /file/d/ID/view hoặc open?id=ID được đổi sang link xem ảnh.
+  Cần bật quyền “Bất kỳ ai có đường liên kết”. Việc hiện ảnh còn phụ thuộc quyền,
+  hạn mức và chính sách của dịch vụ lưu ảnh; nếu không hiện, dùng link ảnh trực tiếp.
+- VPS không tải, sao chép hay lưu nội dung ảnh. JSON chỉ chứa đường link.
+
+DÙNG CHO SALE
+- Tính giá: chọn thành phần từ thư viện, sửa số lượng, chọn công theo cây hoặc trọn gói.
+- Đơn giá và thông số dùng chung do admin quản lý. Sale không phải tự đặt tỷ lệ lãi.
+- Có thể xem cách tính ngay dưới giá bán, lưu báo giá và xuất Excel có công thức.
+- Tra cứu sản phẩm: tìm theo tên, màu sắc, quy cách, mô tả; lọc theo nhóm.
+- Khi admin cập nhật, sale bấm Cập nhật bảng giá hoặc tải lại trang.
+  Nếu bảng giá đã đổi, máy chủ yêu cầu cập nhật trước khi lưu báo giá mới.
+- Báo giá cũ giữ nguyên dữ liệu tại lúc lưu. Nút Tính lại dùng giá hiện tại.
+- Lịch sử báo giá lưu chung trên VPS. Chỉ admin được xóa lịch sử.
+- Bản đang soạn được giữ tạm trong trình duyệt, không phải báo giá đã lưu trên VPS.
+- Mẫu chậu: xem danh sách thành phần, bỏ chọn phụ kiện tùy chọn, đọc các bước
+  chuẩn bị rồi bấm Áp dụng vào Tính giá. Chỉ thao tác áp dụng mới thay bản đang soạn.
+- Cẩm nang: tìm và lọc bài về nhận biết, chăm sóc, kỹ thuật, phối màu, tư vấn,
+  phong thủy/quan niệm. Các bài có nguồn tham khảo khi phù hợp.
+
+BIÊN TẬP HƯỚNG DẪN VÀ MẪU CHẬU
+- Đăng nhập Quản trị, kéo tới phần Hướng dẫn & mẫu chậu.
+- Bấm Sửa cẩm nang hoặc Sửa mẫu chậu để tải danh sách biên tập.
+- Thêm, sửa, xóa bài; thay ảnh bằng link; bổ sung nguồn tham khảo.
+- Trạng thái Lưu nháp chỉ admin thấy. Hiện cho sale đưa nội dung ra tab tương ứng.
+- Mỗi mẫu chậu có danh sách sản phẩm và số lượng; đánh dấu Bắt buộc hoặc Tùy chọn.
+  Hoa và chậu phải là thành phần bắt buộc khi công bố mẫu cho sale.
+- Giá mẫu luôn lấy theo bảng giá hiện tại, không lưu một mức giá cố định trong mẫu.
+- Mẫu khởi tạo là ví dụ: chưa có ảnh thật và chưa được vựa xác nhận sức chứa chậu,
+  vật tư, công. Hãy sửa thành mẫu thật rồi đánh dấu Vựa đã kiểm tra định mức.
+- Khi sản phẩm bắt buộc bị xóa/ẩn, sale thấy thông báo cần cập nhật mẫu và không áp dụng
+  được mẫu thiếu thành phần. Admin có thể sửa thành phần hoặc chuyển mẫu về bản nháp.
+- Sale dùng nút Tải lại hướng dẫn / Tải lại mẫu để nhận nội dung mới.
+- Hai tab có mã và API riêng, tải khi cần. Lỗi nội dung có nút thử lại và không chặn bộ tính.
+
+DỮ LIỆU JSON
+Máy chủ tự tạo thư mục data ở lần chạy đầu:
+  data/catalog.json  : sản phẩm, link ảnh, thông số và phiên bản bảng giá
+  data/quotes.json   : lịch sử báo giá (giữ giá tại thời điểm lưu)
+  data/admin.json    : thông tin mật khẩu đã băm
+  data/guides.json   : cẩm nang, nguồn tham khảo, trạng thái nháp/công bố
+  data/templates.json: mẫu chậu, thành phần, hướng dẫn và trạng thái xác nhận của vựa
+catalog.seed.json chỉ là dữ liệu khởi tạo khi chưa có data/catalog.json.
+guides.seed.json và templates.seed.json được nạp khi lần đầu mở phần nội dung tương ứng.
+Không ghi đè thư mục data khi cập nhật code. Sao lưu cả thư mục data định kỳ.
+Nên sửa dữ liệu trong admin. Nếu sửa JSON bằng tay, dừng ứng dụng trước rồi khởi động lại.
+Ứng dụng phục vụ một tiến trình Node; không chạy nhiều worker cùng ghi một thư mục data.
+Không trỏ web root của Nginx vào thư mục dự án. Mọi request nên proxy qua Node,
+để các file JSON và server.js không bị phục vụ công khai.
+
+ĐƯA LÊN VPS LINUX
+1. Chép thư mục dự án lên /opt/tinh-gia-chau-lan (hoặc đường dẫn bạn chọn).
+2. Đảm bảo tài khoản chạy ứng dụng có quyền ghi thư mục data.
+3. Chạy thử node server.js. Mặc định nghe tại 127.0.0.1:3000.
+4. Đặt Nginx reverse proxy từ domain về http://127.0.0.1:3000.
+   Mẫu cấu hình nằm trong deploy/nginx.conf.
+5. Để ứng dụng tự chạy lại sau khi VPS khởi động, dùng systemd.
+   Mẫu service nằm trong deploy/chau-lan.service; sửa đường dẫn và User theo VPS.
+6. Bật HTTPS cho domain bằng công cụ quản lý chứng chỉ bạn đang dùng.
+
+Tùy chọn môi trường:
+  PORT=3000       cổng ứng dụng
+  HOST=127.0.0.1  địa chỉ lắng nghe
+  DATA_DIR=...    thư mục JSON riêng, nên dùng đường dẫn tuyệt đối
+
+Trên PowerShell, ví dụ đổi cổng:
+  $env:PORT=3001
+  node server.js
+
+KIỂM TRA
+  node --test
+Các kiểm tra dùng thư mục tạm, không thay dữ liệu thật.

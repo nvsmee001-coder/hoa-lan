@@ -1,0 +1,8 @@
+{
+  "name": "tinh-gia-chau-lan",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tính giá chậu lan, dữ liệu JSON dùng chung trên VPS",
+  "scripts": { "start": "node server.js", "dev": "node --watch server.js", "test": "node --test" },
+  "engines": { "node": ">=20" }
+}

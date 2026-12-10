@@ -1,0 +1,19 @@
+# Chép vào /etc/systemd/system/chau-lan.service sau khi chỉnh User và đường dẫn.
+# Tạo tài khoản chau-lan và cấp quyền ghi /opt/tinh-gia-chau-lan/data trước khi chạy.
+[Unit]
+Description=Cong cu tinh gia chau lan
+After=network.target
+
+[Service]
+Type=simple
+User=chau-lan
+WorkingDirectory=/opt/tinh-gia-chau-lan
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3000
+ExecStart=/usr/bin/node /opt/tinh-gia-chau-lan/server.js
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
