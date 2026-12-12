@@ -1,4 +1,5 @@
 import {runCommerceFlow} from './browser-commerce-flow.mjs';
+import {checkRecipePricing} from './browser-recipe-flow.mjs';
 import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import {spawn} from 'node:child_process';import {once} from 'node:events';import http from 'node:http';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'shop-browser-'));const probe=http.createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');const port=probe.address().port;await new Promise(r=>probe.close(r));
@@ -19,6 +20,7 @@ try{
  async function screenshot(name){await evaluate('window.scrollTo(0,0)');await delay(200);const r=await call('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(root,'artifacts',name),Buffer.from(r.data,'base64'));}
  await call('Runtime.enable');await call('Page.enable');await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1050,deviceScaleFactor:1,mobile:false});await fs.mkdir(path.join(root,'artifacts'),{recursive:true});
  const outcomes=await runCommerceFlow({call,evaluate,wait,click,textClick,input,screenshot,base,assert});
+ Object.assign(outcomes,await checkRecipePricing({call,evaluate,wait,click,textClick,input,screenshot,base,assert}));
  assert.deepEqual(errors,[]);console.log(JSON.stringify({...outcomes,screenshots:'artifacts/'},null,2));await call('Browser.close').catch(()=>{});
 }finally{
  socket?.close();if(browser&&browser.exitCode===null)browser.kill();if(server.exitCode===null)server.kill();await delay(1200);

@@ -2,6 +2,7 @@
 import {useEffect,useState} from 'react';
 import {Check,CheckCircle2,ArrowRight} from 'lucide-react';
 import {money} from '@/lib/client';
+import {RecipePriceBreakdown} from './recipe-price-summary';
 import {statusNames,orderTransitions,paymentMethods,paymentStatuses,contactMethods,type Status} from '@/lib/types';
 
 export function AdminOrderFields({order,savedStatus,field,onTransition,onCompleted}:{order:any;savedStatus:Status;field:(key:string,value:any)=>void;onTransition:(status:Status)=>void;onCompleted:()=>void}){
@@ -11,6 +12,7 @@ export function AdminOrderFields({order,savedStatus,field,onTransition,onComplet
  const c=order.customer,allowed=orderTransitions[savedStatus];
  const contactField=(key:string,label:string,type='text',required=false)=><label key={key}>{label}<input name={'customer.'+key} type={type} value={c[key]||''} required={required} maxLength={key==='email'?254:key==='address'?500:key==='note'?2000:150} onChange={e=>customer(key,e.target.value)}/></label>;
  return <>
+  {order.snapshot.recipePricing&&<section className="admin-order-price"><strong>{order.snapshot.recipePricing.name}</strong><RecipePriceBreakdown quote={order.snapshot}/></section>}
   <section className={'order-workflow '+(savedStatus==='completed'?'order-finished':'')}>
    <div className="order-workflow-heading"><strong>{statusNames[savedStatus]}</strong>{order.completed_at&&<small>Hoàn tất: {new Date(order.completed_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</small>}</div>
    {savedStatus==='completed'?<><p>Đơn đã chuyển sang nhóm Hoàn tất, không còn trong danh sách đang xử lý.</p><button type="button" className="text-button" onClick={onCompleted}>Xem danh sách hoàn tất <ArrowRight size={14}/></button></>:savedStatus==='cancelled'?<p>Đơn đã hủy được giữ trong lịch sử.</p>:<>

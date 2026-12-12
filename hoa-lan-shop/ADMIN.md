@@ -23,6 +23,20 @@ Phía khách, cả mẫu chậu và danh sách thành phần đều tối đa **
 
 Không còn checkbox xác nhận giá, công hay đã rà mẫu. Giá hiện lưu được dùng ngay; lưu thành công thì hiển thị thông báo trong khung biên tập. Nếu cấu hình sai, lỗi cũng hiển thị trong khung này và dữ liệu không bị lưu dở.
 
+## Giá trọn mẫu và ảnh mẫu trong admin
+
+Danh sách **Mẫu chậu** có ảnh thu nhỏ, vẫn tối đa 6 mục mỗi trang. Mở mẫu sẽ thấy ảnh lớn hiển thị đủ khung, không cắt chậu. Sửa link ảnh xem được ngay trước khi lưu; link Google Drive công khai được chuyển sang link xem ảnh. Không upload hoặc lưu file ảnh. Ảnh lỗi có thông báo; ảnh minh họa của mẫu cũ có nhãn rõ, không coi là ảnh thực tế.
+
+- **Giá bán trọn mẫu (đ)**: để trống thì tính theo thành phần/công như trước. Nhập giá riêng thì khách đặt nguyên mẫu dùng đúng số đó, không bị làm tròn lại. Giá 0 được giữ là 0, không hiểu thành ô trống.
+- **Giá sau tùy chỉnh = giá bán mẫu + giá tính cấu hình mới − giá tính cấu hình gốc**. Cả hai cấu hình so sánh trên cùng bảng giá/công/làm tròn/quy tắc đế hiện tại. Đổi ngang giá giữ nguyên tổng; ưu đãi giữ theo khoản tiền, không tự giảm thêm cùng tỷ lệ cho mọi món nâng cấp.
+- Ví dụ minh họa: thành phần gốc tính 2,5 triệu, giá mẫu 2 triệu; đổi hoa ngang giá vẫn 2 triệu; chậu đắt thêm 300 nghìn thì tổng 2,3 triệu. Không lấy tổng món nâng cấp rồi giảm 20% toàn bộ.
+- **Phạm vi khách được tùy chỉnh**: chọn nhóm được đổi; bỏ chọn để giữ nguyên nhóm đó. Có thể đặt số cành tối thiểu/tối đa và giá tối thiểu sau tùy chỉnh. Giới hạn số cành phải chứa cấu hình gốc; giá tối thiểu không cao hơn giá gốc. Để trống các giới hạn nếu không dùng. Nên đặt giới hạn cho mẫu ưu đãi lớn.
+- Khung biên tập đối chiếu giá theo công thức, giá bán mẫu và chênh lệch. Đây là đối chiếu hai giá bán, không phải báo lãi/lỗ. Không yêu cầu tích xác nhận trước khi lưu.
+- Sửa giá mẫu, giới hạn hoặc ảnh được ghi vào lịch sử trước–sau. Đổi bảng giá thành phần không tự đổi giá bán trọn mẫu. Báo giá chưa gửi phải tính lại khi bảng giá/mẫu thay đổi.
+- Đơn đã gửi lưu ảnh/link, cấu hình, giá mẫu, chênh lệch và phép tính tại thời điểm đặt trong snapshot. Đổi/xóa mẫu hoặc sửa giá sau đó không sửa giá và thông tin của đơn cũ. API khách chỉ trả giá mẫu/chênh lệch/tổng, không trả giá vốn, công nội bộ hoặc tỷ lệ cộng.
+
+Mẫu hiện có không bị tự gán giá bán mới hay mức giảm. Các trường mới nằm trong JSONB của mẫu/quote/order ở PostgreSQL hiện tại; không cần database mới, không nhập lại JSON cũ.
+
 ## Quy tắc khách nhìn thấy
 
 - Bốn nhóm chọn: **Chậu & đế → Hoa lan → Gỗ/lũa → Cây lá phụ & decor**. Hoa tính theo cành, khách chỉ chọn một chậu/bình. Gỗ và decor có thể bỏ qua.

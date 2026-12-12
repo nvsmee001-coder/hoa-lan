@@ -2,6 +2,8 @@
 
 Trang đặt chậu bằng Next.js + TypeScript ở `dathoa.smee.vn`: khách chọn mẫu hoặc tự thiết kế, xem giá dự kiến và gửi yêu cầu. Landing hiện có chỉ cần liên kết sang đây. Production dùng **PostgreSQL chung với bản nội bộ `hoalan.smee.vn`**; admin riêng, danh mục/giá/thông số chung và dữ liệu nghiệp vụ tách bảng.
 
+Mẫu có thể có **giá bán trọn mẫu** riêng trong admin. Khách chỉnh mẫu sẽ giữ giá mẫu và cộng/trừ phần chênh lệch đầy đủ của cấu hình (gồm công và đế); đổi ngang giá giữ tổng tiền. Mẫu chưa nhập giá riêng tiếp tục tính theo thành phần. Admin có ảnh mẫu trong danh sách/khung xem lớn, xem trước link và giới hạn tùy chỉnh theo từng mẫu. Hướng dẫn chi tiết: [ADMIN.md](ADMIN.md).
+
 ## Chạy tại máy phát triển
 
 Yêu cầu Node.js 22 hoặc 24 LTS.

@@ -1,6 +1,6 @@
 import {createHash,randomBytes,timingSafeEqual,scryptSync} from 'node:crypto';
 import {database,passwordHash} from './db';
-import {internal,calculate} from './shop-catalog';
+import {internal,calculate,calculateForRecipe} from './shop-catalog';
 import {fail,clean,amount} from './errors';
 import {publicQuote} from './public-quote';
 import {customerData} from './customer';
@@ -19,8 +19,8 @@ export async function createOrder(input:Record<string,unknown>){
    if(process.env.DATABASE_URL)await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[key]);
    const previous=await c.query<{code:string;access_token:string;request_hash:string}>('SELECT code,access_token,request_hash FROM orders WHERE idempotency_key=$1',[key]);
    if(previous.rows.length){const p=previous.rows[0];if(p.request_hash!==fingerprint)fail('Mã gửi yêu cầu đã được dùng cho nội dung khác.',409);return {code:p.code,token:p.access_token};}
-   const found=await c.query<{public_data:PublicQuote;private_data:{choices:Choice[];laborMode?:LaborMode;calculation?:Record<string,unknown>};expires_at:Date;revision:number}>('SELECT * FROM quotes WHERE id=$1',[quoteId]);const row=found.rows[0];if(!row||new Date(row.expires_at).getTime()<Date.now())fail('Giá dự kiến đã hết hạn. Hãy tính lại trước khi gửi.',409);
-   await c.query('SELECT id FROM settings WHERE id=1 FOR SHARE');const d=await internal(c);if(row.revision!==d.settings.revision)fail('Bảng giá đã thay đổi. Hãy xem lại giá trước khi gửi yêu cầu.',409);const recalculated=calculate(row.private_data.choices,d.products,d.settings,row.private_data.laborMode||d.settings.defaultLaborMode,d.baseRules,true);if(recalculated.total!==row.public_data.total)fail('Giá dự kiến cần được tính lại.',409);
+   const found=await c.query<{public_data:PublicQuote;private_data:{choices:Choice[];laborMode?:LaborMode;recipeId?:string;calculation?:Record<string,unknown>};expires_at:Date;revision:number}>('SELECT * FROM quotes WHERE id=$1',[quoteId]);const row=found.rows[0];if(!row||new Date(row.expires_at).getTime()<Date.now())fail('Giá dự kiến đã hết hạn. Hãy tính lại trước khi gửi.',409);
+   await c.query('SELECT id FROM settings WHERE id=1 FOR SHARE');const d=await internal(c);if(row.revision!==d.settings.revision)fail('Bảng giá đã thay đổi. Hãy xem lại giá trước khi gửi yêu cầu.',409);const recalculated=row.private_data.recipeId?calculateForRecipe(row.private_data.choices,row.private_data.recipeId,d,true):calculate(row.private_data.choices,d.products,d.settings,row.private_data.laborMode||d.settings.defaultLaborMode,d.baseRules,true);if(recalculated.total!==row.public_data.total)fail('Giá dự kiến cần được tính lại.',409);
    const id=randomBytes(16).toString('hex'),token=randomBytes(32).toString('hex'),code='HL-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'-'+id.slice(0,6).toUpperCase();
    await c.query('INSERT INTO orders(id,code,access_token,idempotency_key,request_hash,customer,snapshot,pricing_snapshot) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb)',[id,code,token,key,fingerprint,JSON.stringify(customer),JSON.stringify(row.public_data),JSON.stringify(row.private_data.calculation||{})]);
    for(let i=0;i<row.public_data.items.length;i++)await c.query('INSERT INTO order_items(order_id,position,data) VALUES($1,$2,$3::jsonb)',[id,i,JSON.stringify(row.public_data.items[i])]);

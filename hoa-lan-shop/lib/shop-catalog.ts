@@ -5,12 +5,19 @@ import {ConfigurationError,configure,priceConfiguration} from './configuration';
 import {productIssue,publicCatalogData,recipeIssues} from './catalog';
 import {groups,decorKinds,paymentMethods,type Product,type Recipe,type Settings,type Guide,type Choice,type LaborMode,type PotBaseRule,type PublicQuote} from './types';
 import {recordAudit} from './audit';
+import {priceRecipe} from './recipe-pricing';
+import {customerGroups,type RecipeCustomization} from './types';
 
 export async function internal(c?:Connection){
  const db=c||await database();const [p,r,s,g,b]=await Promise.all([db.query<{data:Product}>("SELECT data FROM products WHERE NOT (data ? 'deletedAt') ORDER BY id"),db.query<{data:Recipe}>("SELECT data FROM recipes WHERE NOT (data ? 'deletedAt') ORDER BY id"),db.query<{data:Settings}>('SELECT data FROM settings WHERE id=1'),db.query<{data:Guide}>('SELECT data FROM guides ORDER BY id'),db.query<{pot_id:string;base_id:string;pricing:PotBaseRule['pricing']}>('SELECT pot_id,base_id,pricing FROM pot_base_rules ORDER BY pot_id')]);
  return {products:p.rows.map(x=>x.data),recipes:r.rows.map(x=>x.data),settings:s.rows[0].data,guides:g.rows.map(x=>x.data),baseRules:b.rows.map(x=>({potId:x.pot_id,baseId:x.base_id,pricing:x.pricing}))};
 }
 export function calculate(items:unknown,products:Product[],settings:Settings,laborMode:LaborMode=settings.defaultLaborMode,rules:PotBaseRule[]=[],requirePot=false){try{return priceConfiguration(items,products,settings,rules,laborMode,requirePot);}catch(e){if(e instanceof ConfigurationError)throw new ShopError(e.message);throw e;}}
+export function calculateForRecipe(items:unknown,recipeId:string|undefined,d:Awaited<ReturnType<typeof internal>>,requirePot=false){
+ const recipe=recipeId?d.recipes.find(r=>r.id===recipeId&&r.published&&!recipeIssues(r,d).length):undefined;
+ if(recipeId&&!recipe)fail('Mẫu đang được cập nhật. Hãy chọn lại.',409);
+ try{return priceRecipe(items,recipe,d,requirePot);}catch(e){if(e instanceof ConfigurationError)throw new ShopError(e.message);throw e;}
+}
 export function validateCustomerPot(items:Choice[],products:Product[],required=false,rules:PotBaseRule[]=[]){try{return configure(items,products,rules,required);}catch(e){if(e instanceof ConfigurationError)throw new ShopError(e.message);throw e;}}
 export async function publicCatalog(){return publicCatalogData(await internal());}
 export async function adminCatalog(){
@@ -23,10 +30,9 @@ export async function createQuote(input:{items:Choice[];revision:number;recipeId
  return (await database()).transaction(async c=>{
   await c.query('SELECT id FROM settings WHERE id=1 FOR SHARE');const d=await internal(c);
   if(input.revision!==d.settings.revision)fail('Bảng giá vừa được cập nhật. Tải lại lựa chọn trước khi tính tiếp.',409);
- const recipe=input.recipeId?d.recipes.find(r=>r.id===input.recipeId&&r.published&&!recipeIssues(r,d).length):undefined;if(input.recipeId&&!recipe)fail('Mẫu đang được cập nhật. Hãy chọn lại.',409);
-  const laborMode=recipe?.laborMode||d.settings.defaultLaborMode,result=calculate(input.items,d.products,d.settings,laborMode,d.baseRules);
+  const result=calculateForRecipe(input.items,input.recipeId,d),recipe=input.recipeId?d.recipes.find(r=>r.id===input.recipeId):undefined,laborMode=recipe?.laborMode||d.settings.defaultLaborMode;
   const id=randomBytes(24).toString('hex'),expiresAt=new Date(Date.now()+d.settings.quoteMinutes*60000).toISOString();
-  const quote:PublicQuote={id,total:result.total,currency:'VND',expiresAt,revision:d.settings.revision,items:result.items};
+  const quote:PublicQuote={id,total:result.total,currency:'VND',expiresAt,revision:d.settings.revision,items:result.items,...(result.recipePricing?{recipePricing:result.recipePricing}:{})};
   await c.query('INSERT INTO quotes(id,public_data,private_data,expires_at,revision) VALUES($1,$2::jsonb,$3::jsonb,$4,$5)',[id,JSON.stringify(quote),JSON.stringify({choices:result.choices,laborMode,recipeId:recipe?.id,calculation:result.calculation}),expiresAt,d.settings.revision]);return quote;
  });
 }
@@ -61,7 +67,14 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
   const id=clean(v.id,'Mã mẫu',80);if(!/^[\w-]+$/.test(id)||!['canh','goi'].includes(v.laborMode)||!Array.isArray(v.items)||v.items.length>800)fail('Mẫu hoặc thành phần không hợp lệ.');
   const seen=new Set<string>();const items:Choice[]=v.items.map((i:Choice)=>{const product=d.products.find(p=>p.id===i?.productId&&!['tt','base'].includes(p.f));if(!product||seen.has(i.productId)||typeof i.quantity!=='number'||!Number.isFinite(i.quantity)||i.quantity<=0||i.quantity>10000||(['lan','chau'].includes(product.f)&&!Number.isInteger(i.quantity)))fail('Thành phần mẫu không hợp lệ.');seen.add(i.productId);return {productId:i.productId,quantity:i.quantity};});
   const old=d.recipes.find(r=>r.id===id);const r:Recipe={id,name:clean(v.name,'Tên mẫu'),subtitle:clean(v.subtitle??'','Quy cách',2000,false),occasion:clean(v.occasion??'','Dịp sử dụng',100,false),space:clean(v.space??'','Vị trí đặt',100,false),colors:clean(v.colors??'','Màu hoa',200,false),image:imageUrl(v.image),published:v.published===true,featured:v.featured===true,reviewed:v.reviewed===true,laborMode:v.laborMode,items,...(old?.legacyItems?{legacyItems:old.legacyItems}:{})};
- try{calculate(r.items,d.products,d.settings,r.laborMode,d.baseRules,true);r.reviewed=true;}catch(e){r.reviewed=false;if(r.published)throw e;}
+ r.salePrice=Object.hasOwn(v,'salePrice')?(v.salePrice==null||v.salePrice===''?null:amount(v.salePrice,'Giá bán trọn mẫu')):old?.salePrice??null;
+ if(Object.hasOwn(v,'customization')){
+  const p=v.customization;if(!p||typeof p!=='object'||!Array.isArray(p.allowedGroups)||p.allowedGroups.some((g:unknown)=>!customerGroups.some(group=>group===g)))fail('Nhóm được tùy chỉnh không hợp lệ.');
+  const optional=(key:string,label:string,max=10000)=>p[key]==null||p[key]===''?null:amount(p[key],label,max);
+  const policy:RecipeCustomization={allowedGroups:[...new Set(p.allowedGroups)] as RecipeCustomization['allowedGroups'],minBranches:optional('minBranches','Số cành tối thiểu'),maxBranches:optional('maxBranches','Số cành tối đa'),minPrice:optional('minPrice','Giá tối thiểu sau tùy chỉnh',1e9)};
+  if(policy.minBranches!=null&&policy.maxBranches!=null&&policy.minBranches>policy.maxBranches)fail('Số cành tối đa cần lớn hơn hoặc bằng số cành tối thiểu.');r.customization=policy;
+ }else if(old?.customization)r.customization=old.customization;
+ try{priceRecipe(r.items,r,d,true);r.reviewed=true;}catch(e){r.reviewed=false;if(r.published)throw new ShopError((e as Error).message);}
  if(!old&&(await c.query('SELECT id FROM recipes WHERE id=$1',[id])).rows.length)fail('Mã mẫu đã được dùng trong lịch sử. Hãy dùng mã mới.');
   await c.query('INSERT INTO recipes(id,data) VALUES($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data',[id,JSON.stringify(r)]);
  }else fail('Loại dữ liệu không hợp lệ.');
