@@ -58,15 +58,16 @@ function alignDraft(source){
     }
   }
   fresh.cong.mode=source.cong?.mode==='goi'?'goi':'canh';fresh.cong.price=fresh.cong.mode==='goi'?catalog.settings.laborPackage:catalog.settings.laborPerPlant;
+  if(catalog.centralAdmin&&source.recipeId)fresh.recipeId=source.recipeId;
   for(const key of ['customer','name','note'])fresh[key]=typeof source[key]==='string'?source[key]:'';
   return {fresh,removed};
 }
 function totals(){
   if(catalog?.sharedDatabase){
     q.lines.base=q.lines.base.filter(l=>!l.automatic);
-    if(P.groups.some(f=>q.lines[f].length))q=P.quoteFromCatalog(q,catalog);
+    if(P.groups.some(f=>q.lines[f].length))try{q=P.quoteFromCatalog(q,catalog);}catch(e){return {...P.calculate({...q,recipeId:undefined}),pricingError:e.message};}
   }
-  return P.calculate(q);
+  try{return P.calculate(q,catalog);}catch(e){return {...P.calculate({...q,recipeId:undefined}),pricingError:e.message};}
 }
 function renderLines(f){
   $('#lines-'+f).innerHTML=(q.lines[f]||[]).map((l,i)=>`<div class="ln" data-f="${f}" data-i="${i}">
@@ -88,6 +89,11 @@ function update(){
   $('#cost').textContent=fmtM(c.cost)+' đ';$('#profit').textContent=fmtM(c.profit)+' đ';$('#pmg').textContent=c.sell?'· '+(c.profit/c.sell*100).toLocaleString('vi-VN',{maximumFractionDigits:1})+'% trên giá bán':'';
   $('#bars').innerHTML=F.map(f=>`<div class="bar"><span>${f.n}</span><s><i style="width:${c.cost?c.sub[f.k]/c.cost*100:0}%"></i></s><b>${fmtM(c.sub[f.k])}</b></div>`).join('');
   $('#formula').textContent=`${fmtM(c.cost)} đ × (1 + ${fmtQ(q.markup)}%) = ${fmtM(c.raw)} đ${q.round?' → làm tròn lên bội số '+fmtM(q.round)+' đ':''}.`;
+  if(c.recipePricing)$('#formula').textContent='Giá mẫu '+fmtM(c.recipePricing.basePrice)+' đ '+(c.recipePricing.adjustment>=0?'+ ':'− ')+fmtM(Math.abs(c.recipePricing.adjustment))+' đ phần thay đổi = '+fmtM(c.sell)+' đ. Khoản thay đổi gồm công và đế đi kèm.';
+  if(c.pricingError){$('#formula').textContent=c.pricingError;$('#sell').textContent='Cần xem lại lựa chọn';$('#mSell').textContent='Cần xem lại';}
+  $('#save').disabled=$('#mSave').disabled=!!c.pricingError||saving;
+  $$('input[name=cm]').forEach(el=>el.disabled=!!q.recipeId);
+  let detach=$('#detachRecipe');if(!detach){detach=document.createElement('button');detach.id='detachRecipe';detach.type='button';detach.className='btn';detach.textContent='Bỏ áp giá mẫu, tính theo thành phần';detach.onclick=()=>{delete q.recipeId;renderQuote();toast('Đã chuyển sang tính riêng theo thành phần.');};$('#formula').parentElement.append(detach);}detach.hidden=!q.recipeId;
   draftStore();
 }
 function renderQuote(){
@@ -111,7 +117,7 @@ function addProduct(id){const p=validProducts().find(p=>p.id===id);if(!p)return;
   if(existing){existing.qty=Math.min(10000,existing.qty+1);}else lines.push({lid:p.id,name:p.name,unit:p.unit,price:p.price,img:p.img,qty:1});
   renderLines(p.f);update();toast('Đã thêm '+p.name);}
 function resetQuote(){if(!catalog)return;q=P.blank(catalog.settings);renderQuote();toast('Đã bắt đầu báo giá mới.');}
-function quoteValid(){const invalid=$('#calculatorView [aria-invalid="true"]');if(invalid){switchView('calc');invalid.reportValidity();invalid.focus();return false;}return true;}
+function quoteValid(){const invalid=$('#calculatorView [aria-invalid="true"]');if(invalid){switchView('calc');invalid.reportValidity();invalid.focus();return false;}const result=totals();if(result.pricingError){toast(result.pricingError);return false;}return true;}
 async function saveQuote(){
   if(!q||saving||!quoteValid())return;saving=true;$('#save').disabled=$('#mSave').disabled=true;
   try{const h=await api('/api/quotes',{method:'POST',body:JSON.stringify({...q,revision:catalog.revision})});hist.unshift(h);renderHistory();toast('Đã lưu trên VPS: '+h.code);}
@@ -155,6 +161,7 @@ function showResources(next){
   });
 }
 function switchView(next){
+  if(next==='admin'&&catalog?.centralAdmin){window.location.assign(catalog.customerOrigin+'/quan-tri');return;}
   view=next;$('#calculatorView').hidden=next!=='calc';$('#productsView').hidden=next!=='products';$('#templatesView').hidden=next!=='templates';$('#guidesView').hidden=next!=='guides';$('#adminView').hidden=next!=='admin';$('#fnav').hidden=next!=='calc';$('#mbar').hidden=next!=='calc';
   $$('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===next);b.setAttribute('aria-current',b.dataset.view===next?'page':'false');});
   if(next==='admin')renderAdmin();if(next==='products')renderProducts();
@@ -205,6 +212,7 @@ async function refresh(){
     const previous=catalog?.revision,removed=applyCatalog(next);hist=quotes;authenticated=session.authenticated;renderHistory();
     $('#sync').textContent='Bảng giá chung · phiên bản '+catalog.revision;$('#connectionError').hidden=true;
     $('#appNav').hidden=false;switchView(view);$('#appLoading').hidden=true;
+    if(catalog.centralAdmin&&['#admin','#quan-tri'].includes(window.location.hash))switchView('admin');
     if(removed.length)toast('Đã bỏ '+removed.length+' sản phẩm không còn bán khỏi bản đang soạn.');else if(previous&&previous!==next.revision)toast('Đã áp dụng bảng giá mới cho báo giá đang soạn.');
   }catch(e){$('#sync').textContent='Chưa kết nối được VPS';$('#connectionError').hidden=false;$('#connectionError').textContent=e.message;$('#appLoading').textContent='Chưa tải được dữ liệu. Bấm “Cập nhật bảng giá” để thử lại.';}
   finally{loading=false;$('#refreshData').disabled=false;}

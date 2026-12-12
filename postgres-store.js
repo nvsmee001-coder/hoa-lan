@@ -4,6 +4,7 @@ const {randomBytes}=require('node:crypto');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const Pricing=require('./pricing');
+const {unifyAdminData,staffTemplate}=require('./hoa-lan-shop/lib/shared/admin-migration.cjs');
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const copy=value=>JSON.parse(JSON.stringify(value));
 const ignored=new Set(['revision','updatedAt','sharedUpdatedAt','priceConfirmed','laborConfirmed','reviewed','legacyPricing','legacyItems','salt','hash']);
@@ -23,7 +24,9 @@ async function audit(c,entity,id,name,operation,action,before={},after={}){
 async function catalog(c,lock=false){
   const setting=await c.query('SELECT data FROM settings WHERE id=1'+(lock?' FOR SHARE':'')),s=setting.rows[0].data;
   const products=await c.query("SELECT data FROM products WHERE NOT(data ? 'deletedAt') ORDER BY id"),rules=await c.query('SELECT pot_id,base_id,pricing FROM pot_base_rules ORDER BY pot_id');
-  return {revision:s.revision,updatedAt:s.sharedUpdatedAt||0,sharedDatabase:true,customerOrigin:process.env.SHOP_ORIGIN||'https://dathoa.smee.vn',products:products.rows.map(r=>r.data),settings:{...s,laborPerPlant:s.laborPerBranch},baseRules:rules.rows.map(r=>({potId:r.pot_id,baseId:r.base_id,pricing:r.pricing}))};
+  const centralized=(await c.query('SELECT version FROM migrations WHERE version=6')).rows.length>0;
+  const recipes=centralized?(await c.query("SELECT data FROM recipes WHERE NOT(data ? 'deletedAt') ORDER BY id")).rows.map(r=>r.data).filter(r=>r.staffPublished??r.published):[];
+  return {revision:s.revision,updatedAt:s.sharedUpdatedAt||0,sharedDatabase:true,centralAdmin:centralized,customerOrigin:process.env.SHOP_ORIGIN||'https://dathoa.smee.vn',products:products.rows.map(r=>r.data),recipes,settings:{...s,laborPerPlant:s.laborPerBranch},baseRules:rules.rows.map(r=>({potId:r.pot_id,baseId:r.base_id,pricing:r.pricing}))};
 }
 async function open({connectionString=process.env.DATABASE_URL,db,requireImport=true}={}){
   let owned;
@@ -32,12 +35,15 @@ async function open({connectionString=process.env.DATABASE_URL,db,requireImport=
     if(!(await db.query('SELECT version FROM migrations WHERE version=5')).rows.length)fail('Database chung chưa sẵn sàng. Khởi động shop và chạy migration trước.',503);
     if(requireImport&&!(await db.query("SELECT id FROM internal_imports WHERE id='legacy-json-v1'")).rows.length)fail('Chưa nhập JSON nội bộ. Chạy lệnh import một lần trước khi mở dịch vụ.',503);
   }catch(e){if(owned)await owned.end();throw e;}
+  const centralAdmin=(await db.query('SELECT version FROM migrations WHERE version=6')).rows.length>0;
   const readDocument=async name=>{
     if(name==='catalog.json')return db.transaction(c=>catalog(c,true));
     if(name==='quotes.json')return(await db.query("SELECT data FROM internal_quotes ORDER BY (data->>'ts')::bigint DESC,id DESC")).rows.map(r=>r.data);
+    if(name==='templates.json'&&centralAdmin){const d=await catalog(db);return {revision:d.revision,updatedAt:d.updatedAt,items:d.recipes.map(r=>staffTemplate(r,d.customerOrigin))};}
     const row=(await db.query('SELECT data FROM internal_documents WHERE name=$1',[name])).rows[0];if(!row)throw Object.assign(new Error('Missing document'),{code:'ENOENT'});return row.data;
   };
   async function writeDocument(name,value){
+    if(centralAdmin)fail('Quản trị đã chuyển sang '+(process.env.SHOP_ORIGIN||'https://dathoa.smee.vn')+'/quan-tri.',410);
     return db.transaction(async c=>{
       if(name==='quotes.json')fail('Dùng thao tác báo giá riêng để giữ tính nguyên tử.');
       const old=(await c.query('SELECT data FROM internal_documents WHERE name=$1 FOR UPDATE',[name])).rows[0]?.data;
@@ -47,6 +53,7 @@ async function open({connectionString=process.env.DATABASE_URL,db,requireImport=
     });
   }
   async function updateCatalog(input){
+    if(centralAdmin)fail('Sửa danh mục tại trang quản trị chung dathoa.',410);
     return db.transaction(async c=>{
       await c.query('SELECT id FROM settings WHERE id=1 FOR UPDATE');const old=await catalog(c);
       if(input.revision!==old.revision)fail('Danh mục vừa được sửa ở trang khác. Tải lại bảng giá.',409);
@@ -86,8 +93,8 @@ async function open({connectionString=process.env.DATABASE_URL,db,requireImport=
       await audit(c,'internal_quote',id,quote.code,'create','Lưu báo giá nội bộ',{},quote);return quote;
     });
   }
-  async function deleteQuote(id){return db.transaction(async c=>{const old=(await c.query('DELETE FROM internal_quotes WHERE id=$1 RETURNING data',[id])).rows[0]?.data;if(old)await audit(c,'internal_quote',id,old.code,'delete','Xóa báo giá nội bộ',old,{});});}
-  return {read:readDocument,write:writeDocument,updateCatalog,createQuote,deleteQuote,close:()=>owned?owned.end():Promise.resolve(),db};
+  async function deleteQuote(id){if(centralAdmin)fail('Xóa báo giá tại admin chung dathoa.',410);return db.transaction(async c=>{const old=(await c.query('DELETE FROM internal_quotes WHERE id=$1 RETURNING data',[id])).rows[0]?.data;if(old)await audit(c,'internal_quote',id,old.code,'delete','Xóa báo giá nội bộ',old,{});});}
+  return {centralAdmin,read:readDocument,write:writeDocument,updateCatalog,createQuote,deleteQuote,close:()=>owned?owned.end():Promise.resolve(),db};
 }
 
 async function importLegacy({db,dataDir}){
@@ -114,6 +121,7 @@ async function importLegacy({db,dataDir}){
     const normalizedTemplates={...templates,items:templates.items.map(t=>({...t,legacyLines:copy(t.lines),lines:t.lines.filter(l=>products.get(l.productId)?.f!=='tt')}))};
     for(const [name,data]of [['admin.json',admin],['guides.json',guides],['templates.json',normalizedTemplates]])await c.query('INSERT INTO internal_documents(name,data) VALUES($1,$2::jsonb)',[name,JSON.stringify(data)]);
     await audit(c,'settings','1','Nhập dữ liệu nội bộ','create','Nhập JSON nội bộ một lần; giữ số tiền, báo giá và mật khẩu',{}, {products:valid.products.length,quotes:quotes.length});
+    await unifyAdminData(c);
     return {imported:true,products:valid.products.length,quotes:quotes.length};
   });
 }

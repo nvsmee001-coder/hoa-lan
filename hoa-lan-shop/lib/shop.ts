@@ -9,6 +9,7 @@ import {statuses,type Status,type Choice,type PublicQuote,type LaborMode} from '
 export {ShopError,clean,amount} from './errors';
 export {adminOrders,updateOrder} from './order-management';
 export {auditHistory} from './audit';
+export {internalGuides,saveInternalGuide,internalQuotes,deleteInternalQuote} from './internal-admin';
 export {internal,calculate,validateCustomerPot,publicCatalog,adminCatalog,createQuote,saveCatalog,deleteCatalog} from './shop-catalog';
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 export async function createOrder(input:Record<string,unknown>){

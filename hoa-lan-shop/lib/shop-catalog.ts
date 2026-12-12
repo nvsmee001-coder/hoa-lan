@@ -43,7 +43,7 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
  const v=input.value;if(!v||typeof v!=='object'||Array.isArray(v))fail('Dữ liệu biên tập không hợp lệ.');const kind=input.kind;
  if(kind==='settings'){
   if(!['canh','goi'].includes(v.defaultLaborMode))fail('Cách tính công không hợp lệ.');
-  const next:Settings={shopName:clean(v.shopName,'Tên cửa hàng',100),tagline:clean(v.tagline??'','Lời giới thiệu',200,false),phone:clean(v.phone??'','Điện thoại',30,false),markup:decimal(v.markup,'Tỷ lệ cộng',1000),laborPerBranch:amount(v.laborPerBranch,'Công hoàn thiện mỗi cành'),laborPackage:amount(v.laborPackage,'Công trọn gói'),defaultLaborMode:v.defaultLaborMode,laborConfirmed:v.laborConfirmed===true,round:amount(v.round,'Bước làm tròn',1e7),quoteMinutes:amount(v.quoteMinutes,'Thời hạn giá',1440),revision:d.settings.revision+1};
+  const next:Settings={...d.settings,shopName:clean(v.shopName,'Tên cửa hàng',100),tagline:clean(v.tagline??'','Lời giới thiệu',200,false),phone:clean(v.phone??'','Điện thoại',30,false),markup:decimal(v.markup,'Tỷ lệ cộng',1000),laborPerBranch:amount(v.laborPerBranch,'Công hoàn thiện mỗi cành'),laborPackage:amount(v.laborPackage,'Công trọn gói'),defaultLaborMode:v.defaultLaborMode,laborConfirmed:v.laborConfirmed===true,round:amount(v.round,'Bước làm tròn',1e7),quoteMinutes:amount(v.quoteMinutes,'Thời hạn giá',1440),revision:d.settings.revision+1,sharedUpdatedAt:Date.now()};
  if(!next.quoteMinutes)fail('Thời hạn giá phải lớn hơn 0.');
  next.laborConfirmed=true;
  const methods=v.paymentMethods??d.settings.paymentMethods??['discuss','bank_transfer','cash_on_delivery'];
@@ -74,11 +74,17 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
   const policy:RecipeCustomization={allowedGroups:[...new Set(p.allowedGroups)] as RecipeCustomization['allowedGroups'],minBranches:optional('minBranches','Số cành tối thiểu'),maxBranches:optional('maxBranches','Số cành tối đa'),minPrice:optional('minPrice','Giá tối thiểu sau tùy chỉnh',1e9)};
   if(policy.minBranches!=null&&policy.maxBranches!=null&&policy.minBranches>policy.maxBranches)fail('Số cành tối đa cần lớn hơn hoặc bằng số cành tối thiểu.');r.customization=policy;
  }else if(old?.customization)r.customization=old.customization;
- try{priceRecipe(r.items,r,d,true);r.reviewed=true;}catch(e){r.reviewed=false;if(r.published)throw new ShopError((e as Error).message);}
+ r.staffPublished=v.staffPublished===undefined?(old?.staffPublished??r.published):v.staffPublished===true;
+ if(v.internalDetails!==undefined){
+  const details=v.internalDetails;if(!details||!Array.isArray(details.optionalProductIds)||details.optionalProductIds.some((id:unknown)=>typeof id!=='string'||!/^[\w-]{1,80}$/.test(id)))fail('Thành phần tùy chọn cho sale không hợp lệ.');
+  r.internalDetails={...old?.internalDetails,steps:clean(details.steps??'','Các bước thực hiện',6000,false),notes:clean(details.notes??'','Lưu ý nội bộ',2000,false),verified:details.verified===true,optionalProductIds:r.items.filter(i=>details.optionalProductIds.includes(i.productId)).map(i=>i.productId)};
+ }else if(old?.internalDetails)r.internalDetails=old.internalDetails;
+ if(r.staffPublished)for(const group of ['lan','chau'])if(!r.items.some(i=>d.products.find(p=>p.id===i.productId)?.f===group&&!r.internalDetails?.optionalProductIds.includes(i.productId)))fail('Mẫu hiển thị cho sale cần hoa và chậu là thành phần bắt buộc.');
+ try{priceRecipe(r.items,r,d,true);r.reviewed=true;}catch(e){r.reviewed=false;if(r.published||r.staffPublished)throw new ShopError((e as Error).message);}
  if(!old&&(await c.query('SELECT id FROM recipes WHERE id=$1',[id])).rows.length)fail('Mã mẫu đã được dùng trong lịch sử. Hãy dùng mã mới.');
   await c.query('INSERT INTO recipes(id,data) VALUES($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data',[id,JSON.stringify(r)]);
  }else fail('Loại dữ liệu không hợp lệ.');
- if(kind!=='settings')await c.query('UPDATE settings SET data=jsonb_set(data,\'{revision}\',to_jsonb($1::integer)) WHERE id=1',[d.settings.revision+1]);
+ if(kind!=='settings')await c.query("UPDATE settings SET data=jsonb_set(jsonb_set(data,'{revision}',to_jsonb($1::integer)),'{sharedUpdatedAt}',to_jsonb($2::bigint)) WHERE id=1",[d.settings.revision+1,Date.now()]);
  const next=await internal(c),before=kind==='settings'?d.settings:kind==='product'?d.products.find(p=>p.id===v.id):d.recipes.find(r=>r.id===v.id),after=kind==='settings'?next.settings:kind==='product'?next.products.find(p=>p.id===v.id):next.recipes.find(r=>r.id===v.id);
  await recordAudit(c,{entity:kind,id:kind==='settings'?'1':v.id,name:kind==='settings'?'Thông số cửa hàng':v.name,operation:before?'update':'create',action:(before?'Chỉnh sửa ':'Thêm ')+(kind==='settings'?'thông số':kind==='product'?'sản phẩm':'mẫu chậu'),before:before?{...before,...(kind==='product'?{baseRule:d.baseRules.find(r=>r.potId===v.id)||null}:{})}:undefined,after:{...after,...(kind==='product'?{baseRule:next.baseRules.find(r=>r.potId===v.id)||null}:{})}});return {ok:true};
 });}
@@ -93,7 +99,8 @@ export async function deleteCatalog(input:Record<string,any>){return(await datab
   if(d.baseRules.some(r=>r.baseId===id))fail('Đế đang được chậu sử dụng. Bỏ liên kết đế trước khi xóa.');
   const used=d.recipes.filter(r=>r.items.some(i=>i.productId===id));
   if(used.length)fail('Sản phẩm đang nằm trong mẫu: '+used.map(r=>r.name).join(', ')+'. Hãy bỏ khỏi mẫu trước, hoặc ẩn sản phẩm.');
-  const internal=(await c.query<{data:any}>("SELECT data FROM internal_documents WHERE name='templates.json'")).rows[0]?.data.items||[];
+  const centralized=(await c.query('SELECT version FROM migrations WHERE version=6')).rows.length>0;
+  const internal=centralized?[]:(await c.query<{data:any}>("SELECT data FROM internal_documents WHERE name='templates.json'")).rows[0]?.data.items||[];
   if(internal.some((r:any)=>r.lines.some((i:any)=>i.productId===id)))fail('Sản phẩm đang nằm trong mẫu nội bộ. Bỏ khỏi mẫu trước khi xóa, hoặc tắt nhận đặt.');
   await c.query('DELETE FROM pot_base_rules WHERE pot_id=$1',[id]);
  }

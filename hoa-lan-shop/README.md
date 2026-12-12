@@ -1,8 +1,10 @@
 # Hoa Lan Shop — bản khách hàng
 
-Trang đặt chậu bằng Next.js + TypeScript ở `dathoa.smee.vn`: khách chọn mẫu hoặc tự thiết kế, xem giá dự kiến và gửi yêu cầu. Landing hiện có chỉ cần liên kết sang đây. Production dùng **PostgreSQL chung với bản nội bộ `hoalan.smee.vn`**; admin riêng, danh mục/giá/thông số chung và dữ liệu nghiệp vụ tách bảng.
+Trang đặt chậu bằng Next.js + TypeScript ở `dathoa.smee.vn`: khách chọn mẫu hoặc tự thiết kế, xem giá dự kiến và gửi yêu cầu. Landing hiện có chỉ cần liên kết sang đây. Production dùng **PostgreSQL chung với bản nội bộ `hoalan.smee.vn`**; một admin chung tại `/quan-tri`, danh mục/giá/thông số/mẫu chung và dữ liệu nghiệp vụ tách bảng.
 
 Mẫu có thể có **giá bán trọn mẫu** riêng trong admin. Khách chỉnh mẫu sẽ giữ giá mẫu và cộng/trừ phần chênh lệch đầy đủ của cấu hình (gồm công và đế); đổi ngang giá giữ tổng tiền. Mẫu chưa nhập giá riêng tiếp tục tính theo thành phần. Admin có ảnh mẫu trong danh sách/khung xem lớn, xem trước link và giới hạn tùy chỉnh theo từng mẫu. Hướng dẫn chi tiết: [ADMIN.md](ADMIN.md).
+
+Migration 6 gom mẫu sale vào `recipes`, giữ hướng dẫn nội bộ và bản xung đột nếu có; có backup và chỉ chạy một lần sau khi nhập JSON. Cẩm nang vẫn dùng `internal_documents/guides.json`. Nút Admin của hoalan chuyển sang dathoa; đăng nhập và thao tác admin cũ trả 410 khi đã gom. Dùng mật khẩu admin hiện tại của dathoa. Chi tiết: [ADMIN.md](ADMIN.md).
 
 ## Chạy tại máy phát triển
 

@@ -43,6 +43,7 @@ function validate(kind,input,catalog){
 }
 async function open(kind,dataDir,storage){
   if(!['guides','templates'].includes(kind))throw new Error('Unknown content kind');
+  if(storage?.centralAdmin&&kind==='templates')return {async get(admin=false){const value=await storage.read('templates.json');return {...value,items:admin?value.items:value.items.filter(t=>t.status==='published')};},async update(){throw Object.assign(new Error('Sửa mẫu tại admin chung dathoa.'),{status:410});}};
   const file=path.join(dataDir,kind+'.json');
   let value;
   try{value=storage?await storage.read(kind+'.json'):JSON.parse(await fs.readFile(file,'utf8'));}catch(e){

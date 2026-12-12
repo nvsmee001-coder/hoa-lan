@@ -18,6 +18,10 @@ async function handle(req:NextRequest){try{
  if(!route.startsWith('admin/'))throw new shop.ShopError('Không tìm thấy đường dẫn.',404);
  if(!await shop.authenticated(token))throw new shop.ShopError('Hãy đăng nhập quản trị.',401);
  if(route==='admin/logout'&&method==='POST'){await shop.logout(token!);const res=json({ok:true});res.cookies.delete('hl_shop_session');return res;}
+ if(route==='admin/internal/guides'&&method==='GET')return json(await shop.internalGuides());
+ if(route==='admin/internal/guides'&&['PUT','DELETE'].includes(method))return json(await shop.saveInternalGuide(input,method==='DELETE'));
+ if(route==='admin/internal/quotes'&&method==='GET')return json(await shop.internalQuotes(Object.fromEntries(req.nextUrl.searchParams)));
+ if(route.startsWith('admin/internal/quotes/')&&method==='DELETE')return json(await shop.deleteInternalQuote(route.slice('admin/internal/quotes/'.length)));
  if(route==='admin/catalog'&&method==='GET')return json(await shop.adminCatalog());
  if(route==='admin/catalog'&&method==='PUT')return json(await shop.saveCatalog(input));
  if(route==='admin/catalog'&&method==='DELETE')return json(await shop.deleteCatalog(input));

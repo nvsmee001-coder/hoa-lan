@@ -23,4 +23,4 @@ Helper Nginx sửa riêng TLS server dathoa trong default, giữ chứng chỉ C
 
 Bộ cài backup trước, nhập JSON nội bộ một lần, giữ tên/mã/giá/hash mật khẩu/báo giá, rồi dùng PostgreSQL chung. Cập nhật sau có thời gian tạm dừng riêng hai app trong lúc cài/build; không tác động PM2 dự án khác. Chi tiết guard, log, backup, kiểm tra và phục hồi nằm trong hướng dẫn chính.
 
-Quản trị: [ADMIN.md](ADMIN.md).
+Cập nhật gom admin vẫn dùng cùng bộ cài, không cần sửa Nginx lần nữa. Migration 6 có backup, giữ bản mẫu xung đột để đối chiếu, không nhập lại JSON. Đăng nhập duy nhất tại dathoa bằng mật khẩu admin shop hiện có; mật khẩu nội bộ cũ không còn đăng nhập được. Chi tiết quản trị: [ADMIN.md](ADMIN.md).

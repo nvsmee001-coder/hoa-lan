@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY --chown=node:node server.js postgres-store.js pricing.js content-store.js index.html app.js resources.js resources.css excel-export.js exceljs.min.js catalog.seed.json guides.seed.json templates.seed.json ./
 COPY --chown=node:node scripts/import-internal-data.js ./scripts/import-internal-data.js
+COPY --chown=node:node hoa-lan-shop/lib/shared ./hoa-lan-shop/lib/shared
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATA_DIR=/legacy-data SHOP_ORIGIN=https://dathoa.smee.vn
 USER node
 EXPOSE 3000

@@ -1,6 +1,6 @@
 # Thiết lập và quản trị trang đặt chậu
 
-Địa chỉ quản trị: `https://dathoa.smee.vn/quan-tri`. Admin đăng nhập riêng; production dùng chung PostgreSQL và danh mục/giá/thông số với `hoalan.smee.vn`. Báo giá nội bộ và đơn khách có bảng riêng. Lưu ở bên nào cũng cập nhật bảng giá chung; bên còn lại tải lại để nhận phiên bản mới. Không điều khiển landing.
+Địa chỉ quản trị: `https://dathoa.smee.vn/quan-tri`. Đây là admin chung cho cả hai web; dùng mật khẩu admin dathoa hiện có. Nút Admin của `hoalan.smee.vn` chuyển sang đây; API admin cũ bị khóa sau migration 6. Bảng giá và mẫu chậu dùng chung PostgreSQL; báo giá sale và đơn khách vẫn tách bảng. Sửa tại đây, bên sale tải lại để nhận phiên bản mới. Không điều khiển landing.
 
 ## Bố cục quản trị
 
@@ -36,6 +36,14 @@ Danh sách **Mẫu chậu** có ảnh thu nhỏ, vẫn tối đa 6 mục mỗi t
 - Đơn đã gửi lưu ảnh/link, cấu hình, giá mẫu, chênh lệch và phép tính tại thời điểm đặt trong snapshot. Đổi/xóa mẫu hoặc sửa giá sau đó không sửa giá và thông tin của đơn cũ. API khách chỉ trả giá mẫu/chênh lệch/tổng, không trả giá vốn, công nội bộ hoặc tỷ lệ cộng.
 
 Mẫu hiện có không bị tự gán giá bán mới hay mức giảm. Các trường mới nằm trong JSONB của mẫu/quote/order ở PostgreSQL hiện tại; không cần database mới, không nhập lại JSON cũ.
+
+## Cẩm nang sale, báo giá nội bộ và mẫu dùng chung
+
+- **Cẩm nang sale**: thêm/sửa/xóa, ảnh link, chủ đề, nguồn tham khảo, nháp/hiện cho sale; tối đa 6 mục/trang. Lưu trực tiếp vào nội dung hoalan đang đọc, có kiểm tra phiên bản chống ghi đè và nhật ký trước–sau. Không trả cẩm nang này qua API cửa hàng khách.
+- **Báo giá nội bộ**: tìm kiếm, phân trang 6 bản, xem snapshot giá vốn/giá bán/thành phần và xóa có nhật ký. Tạo, tính lại và xuất Excel vẫn tại hoalan. Xóa báo giá sale không xóa đơn khách.
+- **Mẫu chậu**: bật riêng Hiện cho khách trên dathoa / Hiện cho sale trên hoalan. Phần Các bước thực hiện / Lưu ý nội bộ / Thành phần tùy chọn chỉ cho sale; không trả về API khách. Một nguồn recipes dùng cho cả hai web, gồm giá trọn mẫu và khoản chênh lệch khi tùy chỉnh.
+- Migration giữ nguyên mẫu shop. Nếu bản nội bộ cùng mã nhưng khác nội dung, có thêm bản hậu tố -noi-bo, hiển thị cho sale và ẩn với khách, có đánh dấu cần đối chiếu. Sau đối chiếu, admin có thể chuyển thông tin cần giữ sang mẫu chính và xóa bản dư; không tự gộp mất thay đổi.
+- Mật khẩu/phiên chỉ đăng nhập trên dathoa. Không chia sẻ cookie giữa các subdomain; mật khẩu nội bộ cũ giữ trong bản lưu trữ để đối chiếu, không còn dùng để quản trị. Tên ghi trong nhật ký cũ được giữ nguyên.
 
 ## Quy tắc khách nhìn thấy
 

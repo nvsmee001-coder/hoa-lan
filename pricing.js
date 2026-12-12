@@ -1,7 +1,7 @@
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.LanPricing = factory();
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./hoa-lan-shop/lib/shared/recipe-adjustment.cjs'));
+  else root.LanPricing = factory(root.LanRecipePricing);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (recipeEngine) {
   'use strict';
   const groups = ['lan', 'chau', 'tt', 'go', 'decor', 'base'];
   const fail = message => { throw new Error(message); };
@@ -38,9 +38,10 @@
     return {products, settings};
   }
   function blank(settings) {
-    return {lines:Object.fromEntries(groups.map(f=>[f,[]])),cong:{mode:'canh',auto:true,qty:0,price:settings.laborPerPlant},markup:settings.markup,round:settings.round,customer:'',name:'',note:''};
+    const mode=settings.defaultLaborMode==='goi'?'goi':'canh';
+    return {lines:Object.fromEntries(groups.map(f=>[f,[]])),cong:{mode,auto:true,qty:0,price:mode==='goi'?settings.laborPackage:settings.laborPerPlant},markup:settings.markup,round:settings.round,customer:'',name:'',note:''};
   }
-  function calculate(q) {
+  function calculate(q,catalog) {
     const sub = {};
     for (const f of groups) sub[f] = (q.lines[f]||[]).reduce((sum, l) => sum + l.qty * l.price, 0);
     const lanQty = q.lines.lan.reduce((sum,l) => sum + l.qty, 0);
@@ -49,7 +50,20 @@
     const cost = Object.values(sub).reduce((sum,n) => sum + n, 0);
     const raw = Math.round(cost * (1 + q.markup / 100));
     const sell = q.round > 0 ? Math.ceil(raw / q.round) * q.round : raw;
-    return {sub, lanQty, congQty, cost, raw, sell, profit:sell-cost};
+    const result={sub, lanQty, congQty, cost, raw, sell, profit:sell-cost};
+    if(catalog?.centralAdmin&&q.recipeId){
+      const recipe=(catalog.recipes||[]).find(r=>r.id===q.recipeId&&(r.staffPublished??r.published));
+      if(!recipe)fail('Mẫu đã ẩn hoặc thay đổi. Bỏ áp giá mẫu để tính riêng theo thành phần.');
+      if(q.lines.chau.length!==1)fail('Hãy chọn đúng một chậu cho mẫu.');
+      const normal={lines:Object.fromEntries(groups.map(f=>[f,[]])),cong:{mode:recipe.laborMode}};
+      for(const item of recipe.items){const p=catalog.products.find(p=>p.id===item.productId);if(!p)fail('Thành phần mẫu đã thay đổi.');normal.lines[p.f].push({lid:p.id,qty:item.quantity});}
+      const baseline=quoteFromCatalog(normal,catalog);
+      const choices=value=>groups.flatMap(f=>(value.lines[f]||[]).map(l=>({productId:l.lid,quantity:l.qty})));
+      const priced=recipeEngine.applyRecipePrice({total:sell,cost,branchCount:lanQty,choices:choices(q),calculation:{...result,laborMode:q.cong.mode}},
+        {total:baseline.sell,cost:baseline.cost,branchCount:baseline.lanQty,choices:choices(baseline),calculation:{...baseline}},recipe,catalog.products);
+      return {...result,sell:priced.total,profit:priced.total-cost,recipePricing:priced.recipePricing,calculation:priced.calculation};
+    }
+    return result;
   }
   function quoteFromCatalog(input, catalog) {
     if (!input || !input.lines) fail('Báo giá không hợp lệ.');
@@ -58,7 +72,7 @@
     let count = 0;
     for (const f of groups) {
       const inputLines=input.lines[f]??[];
-      if (!Array.isArray(inputLines) || inputLines.length > 200) fail('Danh sách sản phẩm không hợp lệ.');
+      if (!Array.isArray(inputLines) || inputLines.length > (catalog.centralAdmin?800:200)) fail('Danh sách sản phẩm không hợp lệ.');
       const seen = new Set();
       q.lines[f] = inputLines.filter(l=>!(catalog.sharedDatabase&&f==='base'&&l.automatic)).map(l => {
         const p = products.get(l?.lid);
@@ -81,10 +95,13 @@
     }
     if (!count) fail('Hãy chọn ít nhất một sản phẩm.');
     if (!['canh','goi'].includes(input.cong?.mode)) fail('Cách tính công không hợp lệ.');
-    q.cong.mode = input.cong.mode;
-    q.cong.price = input.cong.mode === 'goi' ? catalog.settings.laborPackage : catalog.settings.laborPerPlant;
+    const recipe=catalog.centralAdmin&&input.recipeId&&(catalog.recipes||[]).find(r=>r.id===input.recipeId&&(r.staffPublished??r.published));
+    if(catalog.centralAdmin&&input.recipeId&&!recipe)fail('Mẫu đã ẩn hoặc thay đổi. Bỏ áp giá mẫu để tính riêng.');
+    if(recipe)q.recipeId=recipe.id;
+    q.cong.mode = recipe?recipe.laborMode:input.cong.mode;
+    q.cong.price = q.cong.mode === 'goi' ? catalog.settings.laborPackage : catalog.settings.laborPerPlant;
     q.customer = text(input.customer, 150); q.name = text(input.name, 150); q.note = text(input.note, 2000);
-    return {...q, ...calculate(q)};
+    return {...q, ...calculate(q,catalog)};
   }
   return {groups, imageUrl, validateCatalog, blank, calculate, quoteFromCatalog};
 });

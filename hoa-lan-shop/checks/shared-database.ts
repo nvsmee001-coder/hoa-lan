@@ -12,7 +12,7 @@ const {createApp}=require('../../server');
 const Pricing=require('../../pricing');
 const seed=require('../../catalog.seed.json');
 
-test('PostgreSQL chung: nhập một lần, đồng bộ hai chiều và giữ lịch sử/mật khẩu cũ',async t=>{
+test('PostgreSQL chung: nhập một lần, một admin, bảng giá chung và giữ lịch sử/mật khẩu gốc',async t=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'orchid-shared-db-'));let server:any;
  Object.assign(process.env,{DATABASE_URL:'',SHOP_DB_DIR:path.join(dir,'db'),NODE_ENV:'test',ADMIN_INITIAL_PASSWORD:'1111'});await closeDatabase();
  t.after(async()=>{if(server?.listening){const done=once(server,'close');server.close();server.closeAllConnections();await done;}await closeDatabase();if(path.dirname(dir)===os.tmpdir()&&path.basename(dir).startsWith('orchid-shared-db-'))await rm(dir,{recursive:true,force:true});});
@@ -21,14 +21,16 @@ test('PostgreSQL chung: nhập một lần, đồng bộ hai chiều và giữ l
  const salt='c'.repeat(32),admin={salt,hash:scryptSync('old-admin-pass',salt,64).toString('hex')};
  for(const [name,data]of [['catalog.json',legacy],['quotes.json',[historical]],['admin.json',admin]])await writeFile(path.join(dir,name as string),JSON.stringify(data));
  assert.equal((await legacyStore.importLegacy({db,dataDir:dir})).imported,true);
- const afterImport=await shop.internal();assert.equal(afterImport.products.find(p=>p.id==='s1')!.price,234567);assert.equal(afterImport.products.find(p=>p.id==='s1')!.unit,'cành');assert.equal(afterImport.settings.revision,8);
+ const afterImport=await shop.internal();assert.equal(afterImport.products.find(p=>p.id==='s1')!.price,234567);assert.equal(afterImport.products.find(p=>p.id==='s1')!.unit,'cành');assert.equal(afterImport.settings.revision,9);
  const adapter=await legacyStore.open({db});server=await createApp({dataDir:dir,store:adapter});server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;let cookie='';
  async function request(route:string,method='GET',value?:any){const response=await fetch(base+route,{method,headers:{'Content-Type':'application/json',Cookie:cookie},body:value===undefined?undefined:JSON.stringify(value)});return {response,data:await response.json()};}
- const login=await request('/api/admin/login','POST',{password:'old-admin-pass'});assert.equal(login.response.status,200);cookie=login.response.headers.get('set-cookie')!.split(';')[0];
+ const login=await request('/api/admin/login','POST',{password:'old-admin-pass'});assert.equal(login.response.status,410);assert.equal((await request('/api/admin/session')).data.authenticated,false);assert.equal(adapter.centralAdmin,true);
+ const redirect=await fetch(base+'/quan-tri',{redirect:'manual'});assert.equal(redirect.status,302);assert.equal(redirect.headers.get('location'),'https://dathoa.smee.vn/quan-tri');
  assert.deepEqual((await request('/api/quotes')).data,[historical]);assert.ok((await request('/api/guides')).data.items.length);
  let catalog=(await request('/api/catalog')).data;assert.equal(catalog.sharedDatabase,true);catalog.products.find((p:any)=>p.id==='s1').price=300000;
- assert.equal((await request('/api/admin/catalog','PUT',catalog)).response.status,200);assert.equal((await shop.publicCatalog()).products.find(p=>p.id==='s1')!.unitPrice,390000);
- assert.equal((await request('/api/admin/catalog','PUT',catalog)).response.status,409);
+ assert.equal((await request('/api/admin/catalog','PUT',catalog)).response.status,410);
+ let first=await shop.internal();await shop.saveCatalog({kind:'product',revision:first.settings.revision,value:{...first.products.find(p=>p.id==='s1'),price:300000}});assert.equal((await shop.publicCatalog()).products.find(p=>p.id==='s1')!.unitPrice,390000);
+ await assert.rejects(()=>shop.saveCatalog({kind:'product',revision:first.settings.revision,value:{...first.products[0]}}),/Dữ liệu vừa được sửa/);
  let d=await shop.internal();await shop.saveCatalog({kind:'product',revision:d.settings.revision,value:{...d.products.find(p=>p.id==='s1'),name:'Hoa chung đã sửa',price:310000}});
  catalog=(await request('/api/catalog')).data;assert.equal(catalog.products.find((p:any)=>p.id==='s1').price,310000);assert.equal(catalog.products.find((p:any)=>p.id==='s1').name,'Hoa chung đã sửa');
  async function save(value:any){const current=await shop.internal();await shop.saveCatalog({kind:'product',revision:current.settings.revision,value});}
@@ -42,11 +44,11 @@ test('PostgreSQL chung: nhập một lần, đồng bộ hai chiều và giữ l
   const repeat=Pricing.quoteFromCatalog(internal.data,catalog);assert.equal(repeat.lines.base.length,1);assert.equal(repeat.sell,customer.total);
  }
  catalog=(await request('/api/catalog')).data;const currentSettings=(await shop.internal()).settings;catalog.settings.markup=42;
- assert.equal((await request('/api/admin/catalog','PUT',catalog)).response.status,200);d=await shop.internal();assert.equal(d.settings.markup,42);assert.deepEqual(d.settings.paymentMethods,currentSettings.paymentMethods);
- const history:any=await shop.auditHistory({entity:'product'});assert.ok(history.items.some((r:any)=>r.actor==='Admin nội bộ'&&r.changes.some((c:any)=>c.field==='price')));
+ assert.equal((await request('/api/admin/catalog','PUT',catalog)).response.status,410);await shop.saveCatalog({kind:'settings',revision:catalog.revision,value:{...currentSettings,markup:42}});d=await shop.internal();assert.equal(d.settings.markup,42);assert.deepEqual(d.settings.paymentMethods,currentSettings.paymentMethods);
+ const history:any=await shop.auditHistory({entity:'product'});assert.ok(history.items.some((r:any)=>r.actor==='Admin'&&r.changes.some((c:any)=>c.field==='price')));
  assert.equal((await legacyStore.importLegacy({db,dataDir:dir})).alreadyImported,true);
  assert.deepEqual((await request('/api/quotes')).data.find((q:any)=>q.id===historical.id),historical);
  assert.equal(JSON.parse(await readFile(path.join(dir,'catalog.json'),'utf8')).products[0].price,234567);
- const oldTemplates=(await request('/api/admin/templates')).data;const required=oldTemplates.items[0].lines[0].productId;d=await shop.internal();await assert.rejects(()=>shop.deleteCatalog({kind:'product',id:required,revision:d.settings.revision}));
- await request('/api/admin/password','PUT',{currentPassword:'old-admin-pass',newPassword:'internal-new-pass'});assert.equal((await request('/api/admin/login','POST',{password:'internal-new-pass'})).response.status,200);assert.ok(await shop.login('1111'));
+ const oldTemplates=(await request('/api/templates')).data;const required=oldTemplates.items[0].lines[0].productId;d=await shop.internal();await assert.rejects(()=>shop.deleteCatalog({kind:'product',id:required,revision:d.settings.revision}));
+ assert.equal((await request('/api/admin/password','PUT',{currentPassword:'old-admin-pass',newPassword:'internal-new-pass'})).response.status,410);assert.ok(await shop.login('1111'));assert.deepEqual(await adapter.read('admin.json'),admin);
 });

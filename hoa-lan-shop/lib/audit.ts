@@ -2,7 +2,8 @@ import {database,type Connection} from './db';
 import {clean,fail} from './errors';
 
 export type AuditChange={field:string;before:unknown;after:unknown};
-const ignored=new Set(['revision','updated_at','created_at','priceConfirmed','laborConfirmed','reviewed','legacyItems','legacyPricing','password_hash','access_token','idempotency_key','request_hash']);
+type AuditRecord={id:number;action:string;entity_type:string;entity_id:string;entity_name:string;operation:string;changes:AuditChange[];actor:string;created_at:string};
+const ignored=new Set(['revision','updatedAt','sharedUpdatedAt','updated_at','created_at','priceConfirmed','laborConfirmed','reviewed','legacyItems','legacyPricing','password_hash','access_token','idempotency_key','request_hash']);
 function diff(before:Record<string,any>,after:Record<string,any>,prefix=''):AuditChange[]{
  const result:AuditChange[]=[];
  for(const field of new Set([...Object.keys(before),...Object.keys(after)])){
@@ -14,7 +15,7 @@ function diff(before:Record<string,any>,after:Record<string,any>,prefix=''):Audi
  }
  return result;
 }
-export async function recordAudit(c:Connection,entry:{entity:'product'|'recipe'|'settings'|'order'|'account';id:string;name:string;operation:'create'|'update'|'delete'|'password';action:string;actor?:string;before?:Record<string,any>;after?:Record<string,any>}){
+export async function recordAudit(c:Connection,entry:{entity:'product'|'recipe'|'settings'|'order'|'account'|'internal_content'|'internal_quote';id:string;name:string;operation:'create'|'update'|'delete'|'password';action:string;actor?:string;before?:Record<string,any>;after?:Record<string,any>}){
  const changes=diff(entry.before||{},entry.after||{});
  if(entry.operation==='update'&&!changes.length)return;
  await c.query('INSERT INTO admin_audit(action,entity_type,entity_id,entity_name,operation,changes,actor) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7)',[entry.action,entry.entity,entry.id,entry.name,entry.operation,JSON.stringify(changes),entry.actor||'Admin']);
@@ -29,6 +30,6 @@ export async function auditHistory(input:{page?:unknown;entity?:unknown;operatio
  if(search){params.push('%'+search.replace(/[\\%_]/g,'\\$&')+'%');where.push('(entity_name ILIKE $'+params.length+' OR entity_id ILIKE $'+params.length+' OR action ILIKE $'+params.length+')');}
  const clause=where.length?' WHERE '+where.join(' AND '):'',db=await database();
  const count=await db.query<{count:string}>('SELECT count(*)::text AS count FROM admin_audit'+clause,params),total=Number(count.rows[0].count),page=Math.min(requested,Math.max(1,Math.ceil(total/size)));
- const rows=await db.query('SELECT id,action,entity_type,entity_id,entity_name,operation,changes,actor,created_at FROM admin_audit'+clause+' ORDER BY id DESC LIMIT $'+(params.length+1)+' OFFSET $'+(params.length+2),[...params,size,(page-1)*size]);
+ const rows=await db.query<AuditRecord>('SELECT id,action,entity_type,entity_id,entity_name,operation,changes,actor,created_at FROM admin_audit'+clause+' ORDER BY id DESC LIMIT $'+(params.length+1)+' OFFSET $'+(params.length+2),[...params,size,(page-1)*size]);
  return {items:rows.rows,total,page,pageSize:size};
 }

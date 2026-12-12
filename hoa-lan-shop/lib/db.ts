@@ -3,6 +3,7 @@ import path from 'node:path';
 import {randomBytes,scryptSync} from 'node:crypto';
 import {products,recipes,settings,guides} from './seed';
 import {migrateProduct,migrateSettings,migrateRecipe} from './catalog-migration';
+import {unifyAdminData} from './shared/admin-migration.cjs';
 type Connection={query:<T=Record<string,unknown>>(sql:string,values?:unknown[])=>Promise<{rows:T[]}>;release?:()=>void};
 type Database={query:Connection['query'];transaction:<T>(fn:(c:Connection)=>Promise<T>)=>Promise<T>;close:()=>Promise<void>};
 declare global {var shopDatabase:Promise<Database>|undefined;}
@@ -101,6 +102,7 @@ async function open():Promise<Database>{
      await c.query('CREATE TABLE IF NOT EXISTS internal_imports(id text PRIMARY KEY,snapshot jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now())');
      await c.query('INSERT INTO migrations(version) VALUES(5)');
    }
+   await unifyAdminData(c);
  });}catch(e){await db.close();throw e;}return db;
 }
 export function database(){if(!global.shopDatabase)global.shopDatabase=open().catch(e=>{global.shopDatabase=undefined;throw e;});return global.shopDatabase;}

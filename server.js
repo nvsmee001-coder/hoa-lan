@@ -69,7 +69,12 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
     res.setHeader('X-Frame-Options','SAMEORIGIN');
     try {
       const url=new URL(req.url,'http://localhost'), route=url.pathname;
+      if(storage?.centralAdmin&&['/admin','/quan-tri'].includes(route)){res.writeHead(302,{Location:(process.env.SHOP_ORIGIN||'https://dathoa.smee.vn')+'/quan-tri'});return res.end();}
       if (route.startsWith('/api/')) {
+        if(storage?.centralAdmin&&route.startsWith('/api/admin/')){
+          const adminUrl=(process.env.SHOP_ORIGIN||'https://dathoa.smee.vn')+'/quan-tri';
+          return json(res,route==='/api/admin/session'&&req.method==='GET'?200:410,route==='/api/admin/session'&&req.method==='GET'?{authenticated:false,centralized:true,adminUrl}:{error:'Quản trị đã chuyển sang '+adminUrl,adminUrl});
+        }
         if(storage)catalog=await storage.read('catalog.json');
         if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) throw error('Nguồn yêu cầu không hợp lệ.',403);
         if (req.method==='GET' && route==='/api/catalog') return json(res,200,catalog);
@@ -136,7 +141,7 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
         throw error('Không tìm thấy API.',404);
       }
       // Chỉ phục vụ tài nguyên công khai; thư mục JSON không có đường dẫn web.
-      const files={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/pricing.js':'pricing.js','/excel-export.js':'excel-export.js','/exceljs.min.js':'exceljs.min.js','/resources.js':'resources.js','/resources.css':'resources.css'};
+      const files={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/pricing.js':'pricing.js','/recipe-price.js':'hoa-lan-shop/lib/shared/recipe-adjustment.cjs','/excel-export.js':'excel-export.js','/exceljs.min.js':'exceljs.min.js','/resources.js':'resources.js','/resources.css':'resources.css'};
       if(!['GET','HEAD'].includes(req.method)||!files[route])throw error('Không tìm thấy trang.',404);
       const buffer=await fs.readFile(path.join(__dirname,files[route]));
       res.writeHead(200,{'Content-Type':route.endsWith('.js')?'text/javascript; charset=utf-8':route.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-cache','Content-Length':buffer.length});

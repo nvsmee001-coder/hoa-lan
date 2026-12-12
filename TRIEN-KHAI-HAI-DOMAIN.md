@@ -46,7 +46,7 @@ APP_GID=1000
 LEGACY_DATA_DIR=/home/admin1/.local/share/hoa-lan
 ```
 
-Không chép dòng placeholder vào .env thật. Biến APP_UID/GID được giữ để Compose còn đọc được cấu hình container lịch sử. PM2 tự chạy bằng quyền admin1. Mật khẩu shop khởi tạo cho phép 4–200 ký tự; thay biến khởi tạo không đổi mật khẩu tài khoản đã tồn tại. Mật khẩu nội bộ được nhập nguyên hash từ JSON.
+Không chép dòng placeholder vào .env thật. Biến APP_UID/GID được giữ để Compose còn đọc được cấu hình container lịch sử. PM2 tự chạy bằng quyền admin1. Mật khẩu shop khởi tạo cho phép 4–200 ký tự; thay biến khởi tạo không đổi mật khẩu tài khoản đã tồn tại. Hash mật khẩu nội bộ được nhập nguyên để lưu trữ. Sau migration 6, đăng nhập và quản trị chỉ ở dathoa bằng mật khẩu admin shop hiện có; không tự đổi/reset mật khẩu.
 
 Máy mới cần tạo .env theo .env.compose.example; bộ cài này dành cho VPS đã có database/volume nêu trên và sẽ từ chối tự tạo kho dữ liệu thay thế nếu không thấy chúng. Không gửi nội dung .env, pm2 jlist đầy đủ hoặc dump.pm2 qua chat vì chúng chứa mật khẩu.
 
@@ -100,7 +100,7 @@ Với cấu hình VPS đã gửi, helper sao lưu default vào /var/backups/hoa-
 
 Hai app chung bảng products, settings, pot_base_rules: mã/tên/ảnh/giá, đơn vị hoa **cành**, công, tỷ lệ cộng, quy tắc chậu–đế. Giữ nguyên số tiền cũ, không tự chia giá/cây. Một cấu hình mới có một chậu; đế gộp giá không cộng hai lần. Server kiểm tra phiên bản để tránh ghi đè từ màn hình cũ.
 
-Báo giá nội bộ nằm ở internal_quotes; cẩm nang/mẫu/mật khẩu nội bộ ở internal_documents. Đơn khách/mẫu khách/tài khoản admin shop giữ bảng riêng trong **cùng database**; không trộn đơn khách vào báo giá. Hai mật khẩu admin vẫn riêng. Nhật ký chung admin_audit phân biệt Admin và Admin nội bộ.
+Báo giá sale nằm ở internal_quotes, tách với đơn khách. Cẩm nang sale vẫn ở internal_documents/guides.json. **Mẫu hai web dùng chung recipes**, thêm staffPublished và internalDetails để giữ hướng dẫn/hiển thị nội bộ; published điều khiển hiển thị cho khách. Chỉ dùng tài khoản/phiên admin shop hiện tại; mật khẩu admin nội bộ cũ giữ trong bản lưu trữ, không còn đăng nhập được trên hoalan. Nhật ký chung admin_audit vẫn giữ các bản Admin nội bộ trước đây.
 
 Importer giữ mã, giá, lịch sử báo giá và hash mật khẩu nội bộ; giữ bản gốc trong snapshot internal_imports. Vật tư/phủ mặt cũ được lưu trữ và gộp công. Marker legacy-json-v1 ngăn nhập lại/ghi đè khi restart. JSON nguồn không bị sửa/xóa; sau chuyển thành công, PostgreSQL là nguồn chính.
 
@@ -115,10 +115,18 @@ systemctl is-enabled pm2-admin1
 ```
 
 - Hai domain phải vào đúng app, dathoa không còn Welcome to nginx hoặc /login của dự án khác.
-- Đăng nhập bằng mật khẩu cũ; kiểm tra báo giá cũ còn nguyên.
-- Sửa một giá/tên ở admin shop, tải lại bảng nội bộ để kiểm tra, rồi đổi lại. Kiểm tra chiều ngược lại và nhật ký.
+- Nút Admin trên hoalan chuyển sang dathoa/quan-tri; dùng mật khẩu admin dathoa hiện có, không dùng mật khẩu nội bộ cũ. Kiểm tra báo giá cũ còn nguyên trong mục Báo giá nội bộ.
+- Sửa một giá/tên tại admin chung, tải lại bảng nội bộ để kiểm tra, rồi đổi lại. API quản trị cũ của hoalan phải trả 410, không còn nguồn ghi thứ hai.
 - Chọn cùng hoa/chậu/đế/decor và cách tính công: hai bên ra cùng giá; API khách không lộ giá vốn/tỷ lệ nội bộ.
 - Các project khác vẫn online. Không reboot VPS chỉ để kiểm tra triển khai này.
+
+## Migration 6: một admin chung, một nguồn mẫu
+
+Bộ cài backup PostgreSQL trước khi chạy migration. Migration 6 lưu thêm snapshot recipes/internal_documents tại catalog_migration_backups/version=6, rồi hợp nhất mẫu. Nếu cùng mã nhưng khác tên/thành phần/ảnh/cách công, giữ nguyên mẫu shop và tạo bản nội bộ có hậu tố -noi-bo, ẩn với khách, giữ hiển thị cho sale và đánh dấu xung đột để admin đối chiếu. Không tự ghi đè/xóa phiên bản đã sửa; không phục hồi mẫu đã xóa rõ ràng. Hướng dẫn, lưu ý và thành phần tùy chọn được giữ lại; templates.json cũ là bản lưu trữ, không còn nguồn đọc/ghi hoạt động.
+
+Giá mẫu + chênh lệch được dùng cho cả sale và khách qua cùng module điều chỉnh; công/chậu/đế vẫn theo cấu hình chung. Bản đã lưu giữ nguyên snapshot. Không reset database/đổi mật khẩu, không nhập lại JSON hoặc chạy lại Certbot để gom admin. Không tự hạ code trước migration 6 khi chưa đối chiếu backup vì code cũ sẽ đọc nguồn mẫu lưu trữ và mở lại admin riêng.
+
+Kiểm tra thêm: sửa Cẩm nang sale ở admin chung → tải lại ở hoalan; bật/tắt mẫu cho từng đối tượng; chọn cùng một mẫu có giá riêng ở hai web và đối chiếu tổng; báo giá sale mới xuất hiện ở mục Báo giá nội bộ; API khách không chứa hướng dẫn/lưu ý nội bộ.
 
 ## 5. Vận hành, cập nhật và phục hồi
 
