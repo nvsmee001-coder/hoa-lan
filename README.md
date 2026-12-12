@@ -7,7 +7,7 @@ Repo chứa hai ứng dụng, triển khai bằng **một PostgreSQL chung**:
 | `https://hoalan.smee.vn` — sale nội bộ | Gốc repo | `127.0.0.1:3102` |
 | `https://dathoa.smee.vn` — khách đặt chậu | `hoa-lan-shop/` | `127.0.0.1:3202` |
 
-**Triển khai/cập nhật: đọc [TRIEN-KHAI-HAI-DOMAIN.md](TRIEN-KHAI-HAI-DOMAIN.md), chạy Compose ở gốc repo.** Danh mục và bảng giá chung; báo giá nội bộ, đơn khách, nội dung và mật khẩu từng app có bảng riêng trong cùng database. Nhập JSON cũ một lần, giữ lịch sử/mật khẩu, không tự chia giá cũ theo cây.
+**Triển khai/cập nhật: đọc [TRIEN-KHAI-HAI-DOMAIN.md](TRIEN-KHAI-HAI-DOMAIN.md). Hai app chạy PM2 bằng admin1; Compose gốc chỉ chạy PostgreSQL.** Danh mục và bảng giá chung; báo giá nội bộ, đơn khách, nội dung và mật khẩu từng app có bảng riêng trong cùng database. Nhập JSON cũ một lần, giữ lịch sử/mật khẩu, không tự chia giá cũ theo cây.
 
 ## Bản nội bộ khi chạy riêng để phát triển
 

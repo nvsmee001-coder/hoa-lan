@@ -1,27 +1,26 @@
 # Triển khai shop ở dathoa.smee.vn
 
-**Hướng dẫn chính: [TRIEN-KHAI-HAI-DOMAIN.md](../TRIEN-KHAI-HAI-DOMAIN.md).**
+Đọc [hướng dẫn chính](../TRIEN-KHAI-HAI-DOMAIN.md) trước khi thao tác.
 
-Chạy từ gốc repo `/home/admin1/apps/hoa-lan`, dùng Compose và `.env` **ở gốc**. Không tạo database hay Compose riêng trong thư mục shop.
+Hai app chạy **PM2 bằng admin1** từ cùng repo. Compose ở gốc chỉ chạy PostgreSQL 16 hiện có, volume hoa-lan-shop_shop_pgdata; không tạo database/Compose riêng trong thư mục shop.
 
-| Ứng dụng | Domain | Cổng |
+| App | PM2 | Địa chỉ |
 | --- | --- | --- |
-| Nội bộ | `hoalan.smee.vn` | `127.0.0.1:3102` |
-| Shop | `dathoa.smee.vn` | `127.0.0.1:3202` |
+| Nội bộ hoalan.smee.vn | hoa-lan-internal | 127.0.0.1:3102 |
+| Shop dathoa.smee.vn | hoa-lan-shop | 127.0.0.1:3202 |
+| PostgreSQL chung | Docker database | 127.0.0.1:55436 |
 
-Hai app dùng chung PostgreSQL 16 và bảng sản phẩm/giá/thông số/quy tắc chậu–đế. Báo giá nội bộ, đơn khách và mật khẩu từng app tách bảng trong cùng database. Nhập JSON từ VPS một lần; không nhập lại khi cập nhật hoặc sửa snapshot cũ.
-
-Sau khi điền `.env` gốc đúng mật khẩu, UID/GID và thư mục JSON cũ:
+Giữ .env gốc và mật khẩu database đang có. Không dùng sudo pm2. Chạy:
 
 ```bash
 cd "$HOME/apps/hoa-lan"
-bash deploy/start-common-stack.sh
+git pull --ff-only origin main &&
+bash deploy/start-pm2.sh &&
 bash deploy/configure-dathoa-http.sh
-sudo certbot --nginx -d dathoa.smee.vn --redirect
 ```
 
-Nginx chỉ cấu hình lần đầu khi chưa có vhost `dathoa`. Cập nhật bình thường chỉ backup, `git pull` và chạy `start-common-stack.sh`. Giữ nguyên vhost/chứng chỉ `hoalan-app` đang proxy cổng 3102; không sửa `landalat` hoặc project khác.
+Helper Nginx sửa riêng TLS server dathoa trong default, giữ chứng chỉ Certbot đã cấp và các domain khác. Không chạy lại Certbot ở VPS này. Giữ hoalan-app proxy 3102.
 
-Kiểm tra hai API/domain, đồng bộ giá hai chiều, mật khẩu/báo giá cũ và nhật ký trước khi xác nhận hoàn tất. Mật khẩu admin shop khởi tạo từ `.env` (ít nhất 4 ký tự); mật khẩu nội bộ nhập nguyên từ JSON cũ. Không cần SMTP hoặc cổng thanh toán.
+Bộ cài backup trước, nhập JSON nội bộ một lần, giữ tên/mã/giá/hash mật khẩu/báo giá, rồi dùng PostgreSQL chung. Cập nhật sau có thời gian tạm dừng riêng hai app trong lúc cài/build; không tác động PM2 dự án khác. Chi tiết guard, log, backup, kiểm tra và phục hồi nằm trong hướng dẫn chính.
 
-Sau chuyển đổi, backup **PostgreSQL chung** bằng `pg_dump`, giữ `.env` và volume. Không dùng `down -v` hoặc reset database để sửa cấu hình. Chi tiết kiểm tra/rollback ở hướng dẫn gốc. Quản trị: [ADMIN.md](ADMIN.md).
+Quản trị: [ADMIN.md](ADMIN.md).

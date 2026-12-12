@@ -1,6 +1,6 @@
 # Bàn giao triển khai ứng dụng Tính giá chậu lan lên VPS và domain
 
-> **Tài liệu lịch sử cho chế độ JSON standalone.** Chủ dự án đã chuyển production sang hai domain và **một PostgreSQL chung**. Đọc [TRIEN-KHAI-HAI-DOMAIN.md](TRIEN-KHAI-HAI-DOMAIN.md) và Compose gốc trước. Các giới hạn không PostgreSQL/không Docker bên dưới chỉ mô tả bản cũ, không ghi đè yêu cầu mới. Giữ bộ JSON hiện có làm nguồn nhập một lần; không xóa hoặc nạp seed đè dữ liệu.
+> **Tài liệu lịch sử cho chế độ JSON standalone.** Production hiện dùng hai app **PM2 bằng admin1**, hai domain và **một PostgreSQL chung trong Docker**. Đọc [TRIEN-KHAI-HAI-DOMAIN.md](TRIEN-KHAI-HAI-DOMAIN.md) trước. Các giới hạn không PostgreSQL/không Docker bên dưới chỉ mô tả bản cũ, không ghi đè yêu cầu mới. Giữ bộ JSON hiện có làm nguồn nhập một lần; không xóa hoặc nạp seed đè dữ liệu.
 
 Tài liệu dành cho người quản lý VPS/domain hoặc AI tiếp nhận mã nguồn. Có thể gửi nguyên thư mục dự án kèm file này; người triển khai không cần đọc lịch sử hội thoại.
 

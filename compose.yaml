@@ -9,6 +9,8 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
     volumes:
       - shop_pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DATABASE_PORT:-55436}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U hoa_lan_shop -d hoa_lan_shop"]
       interval: 5s
@@ -16,6 +18,7 @@ services:
       retries: 20
     networks: [shop_private]
   app:
+    profiles: [legacy-containers]
     build:
       context: ./hoa-lan-shop
     restart: unless-stopped
@@ -36,6 +39,7 @@ services:
       retries: 12
     networks: [shop_private]
   internal:
+    profiles: [legacy-containers]
     build:
       context: .
       dockerfile: Dockerfile.internal

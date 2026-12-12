@@ -1,146 +1,139 @@
-# Hai domain, một PostgreSQL
+# Triển khai hai domain bằng PM2, chung PostgreSQL
 
-Tài liệu chính cho người vận hành/AI tiếp nhận repo này. Triển khai từ **gốc repo** `/home/admin1/apps/hoa-lan`, không tạo thêm repo hoặc database cho bản nội bộ.
+Tài liệu chính cho người vận hành hoặc AI tiếp nhận. Thao tác từ gốc repo `/home/admin1/apps/hoa-lan`, bằng **admin1**. Chỉ dùng sudo khi bộ cài cần Docker, Nginx hoặc cấu hình khởi động máy.
 
-| Domain | Code | Cổng host | Vai trò |
+| Domain / dịch vụ | Mã nguồn | Quản lý | Địa chỉ trên VPS |
 | --- | --- | --- | --- |
-| `https://hoalan.smee.vn` | Gốc repo, `server.js` | `127.0.0.1:3102` | Sale tính giá nội bộ |
-| `https://dathoa.smee.vn` | `hoa-lan-shop/` | `127.0.0.1:3202` | Khách chọn chậu, gửi yêu cầu |
+| hoalan.smee.vn — sale nội bộ | server.js ở gốc | PM2: hoa-lan-internal | 127.0.0.1:3102 |
+| dathoa.smee.vn — khách đặt chậu | hoa-lan-shop/ | PM2: hoa-lan-shop | 127.0.0.1:3202 |
+| PostgreSQL 16 | Compose gốc, service database | Docker: hoa-lan-shop-database-1 | 127.0.0.1:55436 → 5432 |
 
-Compose gốc có **một** PostgreSQL 16, hai app, một network riêng và một volume `hoa-lan-shop_shop_pgdata`. Database/user đều là `hoa_lan_shop`. PostgreSQL không publish cổng ra VPS. Hai app tự khởi động lại bằng `restart: unless-stopped`.
+Hai app cùng namespace PM2 `hoa-lan`, mỗi app **một tiến trình fork**, không watch. Dùng daemon hiện có `/home/admin1/.pm2`; không dùng sudo pm2 hoặc PM2 của root/admin2/kiensmee.
 
-## Dữ liệu dùng chung và dữ liệu tách nghiệp vụ
+Giữ project Compose **hoa-lan-shop**, database/user **hoa_lan_shop**, volume **hoa-lan-shop_shop_pgdata** và mật khẩu database đã tạo. Thêm cổng database trên **loopback**, không mở ra Internet. Các service app/internal trong Compose thuộc profile lịch sử `legacy-containers`; production mặc định chỉ dùng Compose cho database.
 
-Hai app đọc/ghi cùng bảng `products`, `settings`, `pot_base_rules`: cùng mã, tên, ảnh, giá vốn, đơn vị cành, công, tỷ lệ cộng và quy tắc chậu–đế. Sửa ở bên nào cũng tăng phiên bản chung; bên còn lại tải lại để nhận dữ liệu mới. Server kiểm tra phiên bản để chặn ghi đè từ màn hình cũ. Đế gộp giá không bị cộng hai lần; mỗi cấu hình mới có một chậu.
+## Thông tin VPS đã đối chiếu ngày 12/12/2026
 
-Báo giá nội bộ ở `internal_quotes`; cẩm nang/mẫu nội bộ/mật khẩu nội bộ ở `internal_documents`. Đơn khách, mẫu khách và tài khoản admin shop giữ các bảng hiện có. Các bảng này đều nằm trong **cùng database**, không trộn đơn khách vào danh sách báo giá. Mật khẩu admin hai giao diện vẫn riêng.
+- Node 22.23.2, npm 10.9.8, PM2 7.0.1; binary /usr/bin/node và /usr/bin/pm2.
+- admin1 UID/GID 1000:1000; đang có noxh-backend, noxh-frontend, smee-map, thiep-cuoi. Không thay cấu hình/dừng/restart các app đó.
+- Cổng 55436 chưa có dịch vụ. 3102 là Node nội bộ chạy nohup, PID ghi ở ~/.local/state/hoa-lan/server.pid; 3202 là container shop của chính project này.
+- Database đã tồn tại, chưa nhập JSON, có 0 đơn và 0 nhật ký.
+- hoalan đã có vhost hoalan-app và chứng chỉ đúng domain; giữ nguyên.
+- dathoa đã có chứng chỉ /etc/letsencrypt/live/dathoa.smee.vn/ và server riêng trong sites-enabled/default, nhưng location / còn phục vụ trang tĩnh Nginx.
 
-Nhật ký của cả hai ghi cùng `admin_audit`, phân biệt `Admin` và `Admin nội bộ`. Ảnh vẫn lưu bằng link. Không thêm SMTP, cổng thanh toán hoặc kho ảnh.
+Không dùng database của landing page `smee-hoa-lan-landing-db-1` hoặc database dự án khác. Không sửa `landalat`, file `hoalan-smee` cũ hoặc default server chung để chữa lỗi domain này.
 
-## Tình trạng đã kiểm tra trên VPS
-
-- `hoalan.smee.vn` đã có Nginx `/etc/nginx/sites-enabled/hoalan-app`, proxy `3102`, chứng chỉ Certbot đúng domain. Lỗi 502 xảy ra khi tiến trình Node chạy tạm đã dừng. **Giữ nguyên vhost/chứng chỉ này.**
-- `dathoa.smee.vn` đã về VPS nhưng đang vào ứng dụng mặc định và chuyển `/login`; cần vhost chính xác cho domain mới.
-- Chưa có service `hoa-lan-internal`/`chau-lan`. Không chạy đồng thời bản `nohup` và container trên cùng cổng.
-- Không sửa `landalat.smee.vn`, file `hoalan-smee` cũ, database/container hoặc cổng của các dự án khác.
-
-## 1. Lấy code và cấu hình
-
-Chạy bằng **admin1**, chỉ dùng sudo cho Docker/Nginx:
+## 1. Cập nhật code, giữ .env hiện có
 
 ```bash
 cd "$HOME/apps/hoa-lan"
 git status --short
 git pull --ff-only origin main
-sudo docker compose version
-free -h
-df -h .
 ```
 
-Nếu có sửa code chưa commit, giữ lại và đối chiếu; không `reset --hard`/`clean` để xóa. File `.env` và dữ liệu không vào Git.
+Nếu có code sửa chưa commit, đối chiếu trước; không reset --hard/clean. .env và dữ liệu không nằm trong Git.
 
-Lần đầu:
+**VPS này đã có .env đúng database: giữ nguyên file đó**, không tạo mật khẩu mới. Bộ cài mặc định DATABASE_PORT=55436 nếu .env cũ chưa có biến này. Chỉ đối chiếu các giá trị sau khi cần:
 
-```bash
-if [ ! -f .env ]; then
-  (umask 077; cp .env.compose.example .env)
-fi
-chmod 600 .env
-id -u
-id -g
-openssl rand -hex 24
-nano .env
+```dotenv
+INTERNAL_PORT=3102
+SHOP_PORT=3202
+DATABASE_PORT=55436
+DB_PASSWORD=<giữ nguyên mật khẩu database hiện có>
+ADMIN_INITIAL_PASSWORD=1111
+APP_UID=1000
+APP_GID=1000
+LEGACY_DATA_DIR=/home/admin1/.local/share/hoa-lan
 ```
 
-Điền:
+Không chép dòng placeholder vào .env thật. Biến APP_UID/GID được giữ để Compose còn đọc được cấu hình container lịch sử. PM2 tự chạy bằng quyền admin1. Mật khẩu shop khởi tạo cho phép 4–200 ký tự; thay biến khởi tạo không đổi mật khẩu tài khoản đã tồn tại. Mật khẩu nội bộ được nhập nguyên hash từ JSON.
 
-- `DB_PASSWORD`: chuỗi hex vừa tạo, không để placeholder.
-- `ADMIN_INITIAL_PASSWORD`: mật khẩu admin **shop** lần đầu, ít nhất 4 ký tự. Không dùng giá trị có `$`, `#`, dấu cách hoặc dấu nháy nếu chưa hiểu cách quote của dotenv.
-- `APP_UID`/`APP_GID`: đúng kết quả `id -u`/`id -g` của admin1, để container nội bộ đọc được JSON cũ mode 600 mà không đổi quyền file.
-- `LEGACY_DATA_DIR=/home/admin1/.local/share/hoa-lan`: đúng bộ JSON đang vận hành. Không trỏ nhầm `data/` seed trong repo.
-- `INTERNAL_PORT=3102`, `SHOP_PORT=3202`: giữ các cổng đã kiểm tra. Nếu cổng mới đã có dịch vụ khác dùng, đối chiếu trước, không dừng nhầm project.
+Máy mới cần tạo .env theo .env.compose.example; bộ cài này dành cho VPS đã có database/volume nêu trên và sẽ từ chối tự tạo kho dữ liệu thay thế nếu không thấy chúng. Không gửi nội dung .env, pm2 jlist đầy đủ hoặc dump.pm2 qua chat vì chúng chứa mật khẩu.
 
-`.env` đã có từ lần triển khai trước phải giữ nguyên mật khẩu database. Đổi biến môi trường không tự đổi mật khẩu trong volume PostgreSQL đã tạo. Không gửi nội dung `.env` qua chat.
-
-## 2. Build, sao lưu, nhập JSON một lần và chạy hai app
+## 2. Chạy bộ cài PM2
 
 ```bash
 cd "$HOME/apps/hoa-lan"
-bash deploy/start-common-stack.sh
+bash deploy/start-pm2.sh
 ```
 
-Script thực hiện theo thứ tự:
+Bộ cài có khóa chống chạy đồng thời và thực hiện:
 
-1. Kiểm tra Compose, build hai image khi bản Node cũ vẫn chạy.
-2. Khởi động PostgreSQL + shop và chờ API `3202` sẵn sàng; migration tạo bảng.
-3. Nếu chưa nhập JSON, kiểm tra đúng thư mục dữ liệu, dừng đúng PID Node cũ trong `server.pid` sau khi đối chiếu user/cwd/binary. Script không kill theo tên và không dùng `kill -9`.
-4. Sao lưu nguyên JSON vào `$HOME/backups/hoa-lan-common/` rồi nhập dữ liệu qua container chỉ có quyền đọc nguồn.
-5. Khởi động app nội bộ ở `3102`, kiểm tra hai API trả 200.
+1. Đối chiếu user, PM2_HOME, tên app/cwd/script/namespace, chủ sở hữu các cổng, project Docker, volume và mật khẩu database hiện tại. Tên PM2 trùng với cấu hình khác sẽ bị từ chối.
+2. Kiểm tra JSON nguồn và trạng thái database trước lần nhập đầu. Nếu đích đã có đơn/chỉnh sửa/danh mục khác seed, dừng để đối chiếu.
+3. Sao lưu PostgreSQL dạng custom dump, kiểm tra pg_restore --list; sao lưu .env, danh sách metadata PM2 không chứa env và dump PM2 hiện tại vào ~/backups/hoa-lan-common/<thời điểm>/, quyền riêng.
+4. Cài dependency root/shop, build Next. **Lần chuyển đầu** giữ container shop và Node nohup hoạt động trong lúc build. **Cập nhật khi đã dùng PM2** tạm dừng riêng hai app lan trước npm ci/build, vì build thay file đang phục vụ; có thời gian gián đoạn, không tuyên bố zero downtime.
+5. Dừng đúng container app/internal của project hoa-lan-shop; dừng đúng PID nohup sau kiểm tra user/cwd/binary/PID giữ 3102. Không kill theo tên hoặc kill -9.
+6. Giữ nguyên volume, dựng lại riêng container database để thêm bind 127.0.0.1:55436, chờ healthy. Chạy migration shop qua kết nối host rồi sao lưu JSON và nhập đúng một lần.
+7. Chạy hai app bằng ecosystem.config.js với DATABASE_URL giống nhau; kiểm tra **API JSON thật**, không chỉ HTTP 200. API nội bộ phải báo sharedDatabase=true.
+8. Đối chiếu metadata/PID/trạng thái các PM2 khác, lưu danh sách bằng pm2 save. Dùng startup unit pm2-admin1 hiện có; nếu chưa có thì tạo bằng lệnh PM2 chuẩn cho admin1, bật khởi động cùng máy, không restart daemon. Bản dump PM2 cũ đã có backup.
 
-PID file đã được tạo khi bật lại Node bằng lệnh `echo $! > "$HOME/.local/state/hoa-lan/server.pid"`. Nếu không có PID file hoặc thông tin không khớp, script dừng để đối chiếu, không tự dừng tiến trình khác.
+Tên entry point cũ `deploy/start-common-stack.sh` được chuyển tiếp sang bộ cài PM2 để tránh AI/người tiếp nhận chạy lại app container.
 
-**Quy tắc nhập:** lấy danh mục JSON đang dùng trên VPS làm dữ liệu ban đầu chung, giữ nguyên từng số tiền và mã sản phẩm; hoa mới dùng đơn vị cành, không tự chia giá theo cây. Báo giá cũ giữ nguyên snapshot/đơn vị/số tiền, mật khẩu nội bộ giữ nguyên hash. Vật tư/phủ mặt cũ được lưu trữ và gộp công; mẫu nội bộ mới bỏ dòng vật tư đó, bản gốc được giữ trong snapshot nhập.
+Nếu lỗi, script dừng; giữ log và backup, sửa đúng lỗi rồi chạy lại. Hai app lan có thể đang tạm dừng nếu lỗi xảy ra trong bước build/chuyển. Xem log đúng app, không đổi DB_PASSWORD hay xóa volume để thử lại:
 
-Nhập chỉ một lần qua marker `internal_imports/legacy-json-v1`. Restart/cập nhật không nhập lại JSON và không ghi đè chỉnh sửa admin. Nếu database đích đã có đơn, nhật ký chỉnh sửa hoặc danh mục khác seed, importer từ chối tự ghi đè; cần đối chiếu trước. JSON nguồn không bị sửa/xóa. Sau chuyển đổi, chỉnh dữ liệu bằng admin PostgreSQL, không sửa JSON để cập nhật giá.
+```bash
+pm2 logs hoa-lan-internal --lines 60 --nostream
+pm2 logs hoa-lan-shop --lines 60 --nostream
+sudo docker compose logs --tail=60 database
+```
+
+Không chạy đồng thời bản nohup, systemd cũ và PM2 trên cùng cổng. Container app/internal cũ được stop, không tự khởi động lại sau reboot; không restart chúng khi PM2 đã quản lý hai app.
+
+## 3. Sửa định tuyến dathoa, giữ chứng chỉ hiện có
+
+Chỉ chạy sau khi bộ cài thành công:
+
+```bash
+bash deploy/configure-dathoa-http.sh
+sudo nginx -t
+curl -I https://hoalan.smee.vn/
+curl -I https://dathoa.smee.vn/
+curl --fail --silent --show-error https://dathoa.smee.vn/api/catalog -o /dev/null
+```
+
+Với cấu hình VPS đã gửi, helper sao lưu default vào /var/backups/hoa-lan-nginx/, chỉ thay location / trong **TLS server dành riêng cho dathoa** thành proxy 127.0.0.1:3202. Giữ các default server, domain khác, chứng chỉ và HTTP→HTTPS redirect. Nó kiểm tra nginx -t trước reload và phục hồi file cũ nếu lỗi. Giữ Host và các header chuyển tiếp.
+
+**Không chạy lại Certbot:** chứng chỉ dathoa đã cấp và có lịch gia hạn. Nếu VPS khác chưa có vhost/chứng chỉ, helper chỉ tạo vhost HTTP riêng và thông báo bước Certbot cần chạy. Nếu có vhost mơ hồ/trùng nhiều domain, helper từ chối tự sửa.
+
+## 4. Dữ liệu và kiểm tra sau chuyển
+
+Hai app chung bảng products, settings, pot_base_rules: mã/tên/ảnh/giá, đơn vị hoa **cành**, công, tỷ lệ cộng, quy tắc chậu–đế. Giữ nguyên số tiền cũ, không tự chia giá/cây. Một cấu hình mới có một chậu; đế gộp giá không cộng hai lần. Server kiểm tra phiên bản để tránh ghi đè từ màn hình cũ.
+
+Báo giá nội bộ nằm ở internal_quotes; cẩm nang/mẫu/mật khẩu nội bộ ở internal_documents. Đơn khách/mẫu khách/tài khoản admin shop giữ bảng riêng trong **cùng database**; không trộn đơn khách vào báo giá. Hai mật khẩu admin vẫn riêng. Nhật ký chung admin_audit phân biệt Admin và Admin nội bộ.
+
+Importer giữ mã, giá, lịch sử báo giá và hash mật khẩu nội bộ; giữ bản gốc trong snapshot internal_imports. Vật tư/phủ mặt cũ được lưu trữ và gộp công. Marker legacy-json-v1 ngăn nhập lại/ghi đè khi restart. JSON nguồn không bị sửa/xóa; sau chuyển thành công, PostgreSQL là nguồn chính.
 
 Kiểm tra:
 
 ```bash
+pm2 list
 sudo docker compose ps
-curl -I http://127.0.0.1:3102/
-curl -I http://127.0.0.1:3202/
-curl -I https://hoalan.smee.vn/
+curl --fail --silent http://127.0.0.1:3102/api/catalog | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const d=JSON.parse(s);console.log({sharedDatabase:d.sharedDatabase,products:d.products.length});});'
+curl --fail --silent --show-error http://127.0.0.1:3202/api/catalog -o /dev/null
+systemctl is-enabled pm2-admin1
 ```
 
-Nếu script báo lỗi, xem đúng dịch vụ:
+- Hai domain phải vào đúng app, dathoa không còn Welcome to nginx hoặc /login của dự án khác.
+- Đăng nhập bằng mật khẩu cũ; kiểm tra báo giá cũ còn nguyên.
+- Sửa một giá/tên ở admin shop, tải lại bảng nội bộ để kiểm tra, rồi đổi lại. Kiểm tra chiều ngược lại và nhật ký.
+- Chọn cùng hoa/chậu/đế/decor và cách tính công: hai bên ra cùng giá; API khách không lộ giá vốn/tỷ lệ nội bộ.
+- Các project khác vẫn online. Không reboot VPS chỉ để kiểm tra triển khai này.
+
+## 5. Vận hành, cập nhật và phục hồi
+
+PM2 dùng ecosystem config đọc .env gốc. Khi sửa biến môi trường, dùng bộ cài hoặc startOrRestart ecosystem với --only đúng tên và --update-env, không chỉ restart tên rồi mong .env được đọc lại.
+
+Restart riêng hai app khi cần:
 
 ```bash
-sudo docker compose logs --tail=80 internal app database
+pm2 restart hoa-lan-internal
+pm2 restart hoa-lan-shop
 ```
 
-Không xóa volume để thử lại. Nếu cần quay tạm về JSON sau lỗi nhập, dừng **chỉ container internal**, giữ nguyên PostgreSQL/backup và chạy lại Node với đúng `DATA_DIR`; đối chiếu trước khi sửa giá tiếp để tránh hai nguồn dữ liệu lệch nhau.
+Nội bộ có thể cần đăng nhập lại vì phiên giữ trong RAM. Khi cập nhật code, backup rồi git pull --ff-only và chạy lại start-pm2.sh; script cũng tự tạo backup mỗi lần, không nhập lại JSON. Nginx không cần sửa lại khi cập nhật code bình thường.
 
-## 3. Gắn dathoa.smee.vn
-
-Sau khi API `3202` hoạt động:
-
-```bash
-cd "$HOME/apps/hoa-lan"
-bash deploy/configure-dathoa-http.sh
-sudo certbot --nginx -d dathoa.smee.vn --redirect
-sudo nginx -t
-curl -I https://dathoa.smee.vn/
-```
-
-Script chỉ tạo `/etc/nginx/sites-available/dathoa-app` và symlink tương ứng nếu chưa có vhost/file trùng; kiểm tra `nginx -t` rồi mới reload. Không sửa `hoalan-app` hoặc default vhost của dự án khác. Nếu VPS dùng panel để quản lý TLS, dùng quy trình TLS của panel thay cho lệnh Certbot, vẫn giữ proxy `127.0.0.1:3202`.
-
-Nếu Certbot đã gắn `dathoa` vào file `default` và trang đang hiện Welcome to nginx, script sẽ sao lưu file vào `/var/backups/hoa-lan-nginx/` rồi chỉ sửa `location /` trong TLS server dành riêng cho `dathoa`. Default/các domain khác và chứng chỉ/redirect được giữ nguyên; kiểm tra cấu hình trước khi reload, phục hồi file cũ nếu lỗi. Trường hợp này **không cần chạy lại Certbot**.
-
-Khi phục hồi lần triển khai bị lỗi mật khẩu/nginx, dùng chuỗi có `&&` để dừng ngay ở bước lỗi:
-
-```bash
-git pull --ff-only origin main &&
-bash deploy/start-common-stack.sh &&
-bash deploy/configure-dathoa-http.sh
-```
-
-Mật khẩu shop khởi tạo cho phép `1111` (4–200 ký tự), không còn chốt 8 ký tự. Không xóa volume hoặc nhập lại JSON để chữa lỗi khởi tạo. Sửa biến khởi tạo không đổi mật khẩu của tài khoản đã tồn tại.
-
-Giữ `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto` như template. Không cache API, admin hoặc trang tra cứu. HTTPS phải cấu hình ở origin; chỉ có DNS Cloudflare không tự chọn được app trên VPS. Không đổi DNS `hoalan` sang dịch vụ khác để chữa lỗi tiến trình Node.
-
-## 4. Kiểm tra sau chuyển đổi
-
-- Hai domain vào đúng app; `dathoa` không còn sang `/login` của project khác.
-- Sửa một tên/giá trong admin shop; tải lại bảng giá nội bộ thấy đúng. Sửa lại từ admin nội bộ; tải lại shop thấy đúng.
-- Chọn cùng hoa/chậu/đế/decor và cùng cách công: hai bên có cùng tổng giá bán; đế gộp không cộng thêm tiền.
-- Báo giá nội bộ và đơn cũ không thay giá; mật khẩu cũ của nội bộ còn dùng được. Shop có mật khẩu riêng khởi tạo từ `.env`.
-- Lịch sử ở admin shop thấy thay đổi từ cả hai bên, không lộ dữ liệu nội bộ qua API khách.
-- Restart **chỉ project này**: `sudo docker compose restart internal app`. Dữ liệu còn, hai API trở lại 200. Nội bộ có thể cần đăng nhập lại vì phiên đang giữ trong RAM.
-- Các domain/project khác vẫn hoạt động. Không chạy `docker system prune`, không xóa container/volume toàn VPS.
-
-## 5. Cập nhật và backup chung
-
-Chạy từ gốc repo. Sau khi import xong, **PostgreSQL là nguồn dữ liệu chính**; backup JSON cũ chỉ phục vụ đối chiếu/rollback giai đoạn chuyển đổi.
+Backup dữ liệu định kỳ:
 
 ```bash
 cd "$HOME/apps/hoa-lan"
@@ -149,6 +142,10 @@ chmod 700 "$HOME/backups/hoa-lan-common"
 (umask 077; sudo docker compose exec -T database pg_dump -U hoa_lan_shop -d hoa_lan_shop -Fc > "$HOME/backups/hoa-lan-common/db-$(date -u +%Y%m%dT%H%M%SZ).dump")
 ```
 
-Kiểm tra dump thành công và không rỗng. Thử phục hồi vào database kiểm tra riêng, không thử trên dữ liệu thật. Sau đó cập nhật code bằng `git pull --ff-only origin main` và `bash deploy/start-common-stack.sh`; marker khiến importer không chạy lại.
+Giữ backup ngoài VPS khi vận hành thật. Thử restore vào database kiểm tra riêng, không restore thử đè dữ liệu thật. Không tự quay lại JSON sau khi PostgreSQL đã nhận chỉnh sửa/đơn mới vì hai nguồn sẽ lệch nhau. Nếu chuyển lỗi, giữ nguyên PostgreSQL và JSON, đối chiếu marker/log/backup trước; bộ cài có thể chạy lại sau sửa lỗi.
 
-Không dùng `docker compose down -v`. Không dùng Compose từ thư mục con. Giữ `.env`, volume và backup. Mẫu systemd/JSON trong tài liệu cũ chỉ còn dành cho chạy riêng, không phải kiến trúc production hai domain hiện tại.
+Không dùng pm2 kill/delete all/restart all/resurrect để chữa riêng hai app này; resurrect có thể thay toàn bộ danh sách user. Không dùng docker compose down -v, docker system prune hoặc Compose từ thư mục con. Không xóa container/volume dự án khác.
+
+Ảnh vẫn là link; thông tin email/phương thức thanh toán của khách chỉ được thu thập để sale liên hệ. Không thêm SMTP, cổng thanh toán hoặc kho ảnh trong lần triển khai này.
+
+Tài liệu công cụ: [PM2 ecosystem](https://pm2.keymetrics.io/docs/usage/application-declaration/), [PM2 startup/save](https://pm2.keymetrics.io/docs/usage/startup/).

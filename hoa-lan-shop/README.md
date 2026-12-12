@@ -66,7 +66,7 @@ Các thao tác ghi gồm transaction, phiên bản bảng giá, khóa chống g�
 
 ## Triển khai hai domain, PostgreSQL chung
 
-Đọc [hướng dẫn gốc](../TRIEN-KHAI-HAI-DOMAIN.md) và [DEPLOY.md](DEPLOY.md). Compose **ở gốc repo** chạy hai app và một `postgres:16-alpine`, network/volume riêng theo project `hoa-lan-shop`. Chỉ app mở hai cổng loopback; PostgreSQL không publish cổng ra host. Không chạy Compose riêng trong thư mục shop.
+Đọc [hướng dẫn gốc](../TRIEN-KHAI-HAI-DOMAIN.md) và [DEPLOY.md](DEPLOY.md). Hai app chạy **PM2 bằng admin1**; Compose **ở gốc repo** giữ PostgreSQL 16 hiện có, volume `hoa-lan-shop_shop_pgdata`, chỉ bind database ra `127.0.0.1:55436` cho hai app host. Không chạy Compose riêng trong thư mục shop hoặc tạo database khác.
 
 Production yêu cầu `DATABASE_URL` và mật khẩu admin khởi tạo tối thiểu 4 ký tự. Không dùng `ALLOW_LOCAL_DB=1` trên VPS; biến này chỉ dành cho việc chạy bản build bằng database tạm khi kiểm tra tại máy.
 
