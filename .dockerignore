@@ -1,0 +1,12 @@
+.git
+.env*
+data
+artifacts
+node_modules
+hoa-lan-shop/node_modules
+hoa-lan-shop/.next
+hoa-lan-shop/.local
+hoa-lan-shop/.env*
+hoa-lan-shop/artifacts
+*.log
+**/*.tsbuildinfo

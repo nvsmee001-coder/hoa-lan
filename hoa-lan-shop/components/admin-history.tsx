@@ -1,0 +1,32 @@
+'use client';
+import {useEffect,useState} from 'react';
+import {History,Search,RefreshCw,ChevronDown} from 'lucide-react';
+import {api} from '@/lib/client';
+import {Pagination} from './pagination';
+import {statusNames,paymentMethods,paymentStatuses,contactMethods,groupNames} from '@/lib/types';
+
+const entities:Record<string,string>={product:'Sản phẩm',recipe:'Mẫu chậu',settings:'Thông số',order:'Yêu cầu đặt chậu',account:'Tài khoản',internal_quote:'Báo giá nội bộ',internal_content:'Nội dung nội bộ',legacy:'Nhật ký cũ'};
+const operations:Record<string,string>={create:'Thêm mới',update:'Chỉnh sửa',delete:'Xóa',password:'Đổi mật khẩu',legacy:'Bản ghi cũ'};
+const fields:Record<string,string>={name:'Tên',price:'Giá vốn',unit:'Đơn vị',f:'Nhóm thành phần',img:'Link ảnh',image:'Ảnh mẫu',active:'Nhận đặt',description:'Mô tả',color:'Màu sắc',size:'Quy cách',decorKind:'Loại cây lá / decor',baseRule:'Quy tắc đế',potId:'Mã chậu',baseId:'Mã đế',pricing:'Cách tính đế',markup:'Tỷ lệ cộng (%)',round:'Bước làm tròn',laborPerBranch:'Công/cành',laborPackage:'Công trọn gói',defaultLaborMode:'Cách tính công',quoteMinutes:'Hiệu lực giá (phút)',shopName:'Tên cửa hàng',tagline:'Giới thiệu',phone:'Điện thoại',email:'Email',secondaryPhone:'Điện thoại phụ',recipientPhone:'Điện thoại người nhận',recipient:'Người nhận',address:'Địa chỉ',date:'Ngày giao',deliveryTime:'Khung giờ giao',contactMethod:'Cách liên hệ',paymentMethod:'Thanh toán mong muốn',paymentMethods:'Cách thanh toán cho khách chọn',paymentInstructions:'Hướng dẫn thanh toán',source:'Nguồn yêu cầu',message:'Lời nhắn cũ',note:'Ghi chú khách',status:'Trạng thái đơn',confirmed_total:'Giá chốt',delivery_fee:'Phí giao',staff_note:'Ghi chú nội bộ',confirmation_note:'Ghi nhận khách đồng ý',payment_status:'Tình trạng thanh toán',payment_note:'Ghi chú thanh toán',completed_at:'Thời điểm hoàn tất',publicNote:'Thông báo cho khách',items:'Thành phần mẫu',laborMode:'Cách tính công của mẫu',published:'Hiển thị mẫu',featured:'Ưu tiên gợi ý',subtitle:'Mô tả mẫu',occasion:'Dịp sử dụng',space:'Vị trí đặt',colors:'Màu mẫu',total:'Giá dự kiến',id:'Mã',code:'Mã yêu cầu'};
+function fieldLabel(field:string){return field.split('.').map(k=>k==='customer'?'Khách hàng':fields[k]||k).join(' · ');}
+function valueText(value:any,field:string):string{
+ if(value==null||value==='')return '—';if(typeof value==='boolean')return value?'Có':'Không';
+ const key=field.split('.').at(-1)!;
+ const dictionaries:Record<string,Record<string,string>>={status:statusNames,payment_status:paymentStatuses,paymentMethod:paymentMethods,contactMethod:contactMethods,f:groupNames,laborMode:{canh:'Theo cành',goi:'Trọn gói'},defaultLaborMode:{canh:'Theo cành',goi:'Trọn gói'},pricing:{included:'Gộp trong giá chậu',separate:'Cộng riêng một lần'}};
+ if(dictionaries[key]?.[value])return dictionaries[key][value];
+ if(key==='paymentMethods'&&Array.isArray(value))return value.map(k=>paymentMethods[k as keyof typeof paymentMethods]||k).join(', ');
+ if(key==='completed_at')return new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});
+ if(typeof value==='object')return JSON.stringify(value,null,2);
+ if(typeof value==='number')return value.toLocaleString('vi-VN');return String(value);
+}
+export function AdminHistory(){
+ const [data,setData]=useState<any>(null),[page,setPage]=useState(1),[search,setSearch]=useState(''),[entity,setEntity]=useState(''),[operation,setOperation]=useState(''),[version,setVersion]=useState(0),[loading,setLoading]=useState(false),[error,setError]=useState('');
+ useEffect(()=>{let active=true;setLoading(true);const t=setTimeout(()=>{api('admin/history?'+new URLSearchParams({page:String(page),entity,operation,search})).then(d=>{if(active){setData(d);setError('');}}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)});},200);return()=>{active=false;clearTimeout(t)};},[page,entity,operation,search,version]);
+ return <div className="audit-history"><div className="history-toolbar"><div className="history-search"><Search size={16}/><input aria-label="Tìm lịch sử" placeholder="Tên sản phẩm, mã đơn, thao tác…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/></div><select aria-label="Nhóm lịch sử" value={entity} onChange={e=>{setEntity(e.target.value);setPage(1)}}><option value="">Mọi nhóm</option>{Object.entries(entities).map(([k,l])=><option key={k} value={k}>{l}</option>)}</select><select aria-label="Thao tác lịch sử" value={operation} onChange={e=>{setOperation(e.target.value);setPage(1)}}><option value="">Mọi thao tác</option>{Object.entries(operations).map(([k,l])=><option key={k} value={k}>{l}</option>)}</select><button className="button secondary" onClick={()=>setVersion(v=>v+1)}><RefreshCw size={15}/>Tải lại</button></div>
+  <p className="history-count" role="status">{loading?'Đang tải lịch sử…':(data?.total||0)+' bản ghi · Thời gian Việt Nam'}</p>
+  {error&&<p className="error-message" role="alert">{error}</p>}
+  <div className="history-records" aria-busy={loading}>{data?.items.map((r:any)=><details className="history-entry" key={r.id}><summary><span className={'history-operation operation-'+r.operation}>{operations[r.operation]||r.operation}</span><span className="history-record-title"><strong>{r.entity_name||r.action}</strong><small>{entities[r.entity_type]}{r.entity_id?' · '+r.entity_id:''} · {r.actor||'Admin'}</small></span><time dateTime={r.created_at}>{new Date(r.created_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</time><ChevronDown size={16}/></summary><div className="history-detail"><p>{r.action}</p>{r.changes.length?<div className="history-table-wrap"><table><thead><tr><th>Thông tin</th><th>Trước</th><th>Sau</th></tr></thead><tbody>{r.changes.map((change:any,i:number)=><tr key={i}><th>{fieldLabel(change.field)}</th><td><pre>{valueText(change.before,change.field)}</pre></td><td><pre>{valueText(change.after,change.field)}</pre></td></tr>)}</tbody></table></div>:<p className="admin-note">{r.operation==='password'?'Không ghi nội dung mật khẩu vào lịch sử.':'Bản ghi cũ chỉ có mô tả thao tác; chưa lưu chi tiết trước–sau.'}</p>}</div></details>)}</div>
+  {!loading&&!data?.items.length&&<div className="admin-empty"><History size={25}/><p>Không có lịch sử phù hợp.</p></div>}
+  {data&&<Pagination total={data.total} page={data.page} pageSize={data.pageSize} onChange={setPage} label="Phân trang lịch sử" disabled={loading}/>}
+ </div>;
+}

@@ -1,0 +1,62 @@
+# Thiết lập và quản trị trang đặt chậu
+
+Địa chỉ quản trị: `https://dathoa.smee.vn/quan-tri`. Admin đăng nhập riêng; production dùng chung PostgreSQL và danh mục/giá/thông số với `hoalan.smee.vn`. Báo giá nội bộ và đơn khách có bảng riêng. Lưu ở bên nào cũng cập nhật bảng giá chung; bên còn lại tải lại để nhận phiên bản mới. Không điều khiển landing.
+
+## Bố cục quản trị
+
+Sau đăng nhập mở **Tổng quan**: số yêu cầu mới/đang xử lý, thành phần sẵn sàng, mẫu có thể đặt và các việc cần rà soát. Các con số yêu cầu được đếm từ toàn bộ database; không phải doanh thu hoặc số đơn đã thanh toán.
+
+Thanh điều hướng tách **Yêu cầu đặt chậu**, **Sản phẩm & đế**, **Mẫu chậu**, **Giá hoàn thiện**, **Mật khẩu** và **Lịch sử chỉnh sửa**. Danh mục có sáu nhóm riêng: hoa lan, chậu/bình, đế, gỗ/lũa, cây lá phụ/decor và vật tư lưu trữ. Nhấn nhóm ở thanh bên hoặc thẻ nhóm để mở đúng danh sách; thêm mới từ nhóm nào sẽ điền sẵn nhóm đó. Cây lá/decor có bộ lọc loại cây/lá, cỏ, hoa phụ, trúc…
+
+Danh sách quản trị hiển thị tối đa **6 mục/trang**, có tìm kiếm và bộ lọc sẵn sàng/cần kiểm tra/đã ẩn. Tìm kiếm và lọc áp dụng trước khi phân trang. Mẫu và yêu cầu cũng phân trang; danh sách yêu cầu hiện tải 500 yêu cầu gần nhất, còn thống kê tổng quan vẫn đếm toàn bộ. Trên máy tính, khung biên tập dài có vùng cuộn riêng và nút lưu ở cuối khung.
+
+Phía khách, cả mẫu chậu và danh sách thành phần đều tối đa **6 sản phẩm/trang** (3 cột × 2 hàng trên máy tính đủ rộng). Sản phẩm tiếp theo sang trang mới, không sinh hàng thứ ba. Đổi trang không bỏ các món đã chọn. Đổi nhóm, tìm kiếm, bộ lọc hoặc cách sắp xếp sẽ quay về trang đầu; bộ lọc ngân sách tìm trên toàn bộ mẫu, không chỉ trang đang xem. Hiện đây là phân trang hiển thị trên danh mục đã tải, không phải truy vấn database từng trang.
+
+## Chuẩn bị bảng giá lần đầu
+
+1. Vào **Giá hoàn thiện**: nhập định mức công cho một cành và/hoặc công trọn gói, chọn cách mặc định cho tự thiết kế, tỷ lệ cộng và bước làm tròn rồi lưu. Công đã bao gồm vật tư kỹ thuật, phủ mặt và phụ kiện quà tặng. Các thông số này chỉ dành cho admin.
+2. Vào **Sản phẩm & đế**, lọc **Hoa lan**: kiểm tra tên/quy cách, nhập đúng giá vốn **cho một cành** và lưu từng loại. Giá theo cây cũ hiển thị riêng để đối chiếu; hệ thống không tự chia giá. Nếu tên cũ ghi số cành của cả cây, sửa tên theo hàng thực tế bán. Không suy diễn cây nào cũng có cùng số cành.
+3. Kiểm tra chậu/bình, lũa: giá, đơn vị bán, tình trạng nhận đặt và link ảnh thực tế. Không dùng kích thước chậu để suy diễn sức chứa khi cửa hàng chưa cung cấp quy tắc.
+4. Thêm hàng thuộc **Đế chậu** nếu thực tế có bán bộ chậu–đế. Sau đó mở chậu tương ứng, chọn đế bắt buộc và cách tính: **Đã nằm trong giá chậu/bộ** hoặc **Cộng riêng giá đế một lần**. Với cách gộp, giá chậu phải là giá vốn cả bộ; giá đế không được cộng thêm. Với cách riêng, nhập đúng giá đế rồi lưu. Chậu không có đế bắt buộc để trống trường này.
+5. Thêm hàng thực tế thuộc **Cây lá phụ & decor**: chọn loại cây/lá, cỏ, hoa phụ, trúc hoặc chi tiết decor; nhập đơn vị, giá, ảnh và lưu. Danh mục khởi tạo không có hàng giả định cho nhóm này.
+6. Vào **Mẫu chậu**: sửa loại hoa và số **cành**, chọn đúng một chậu số lượng 1, thêm lũa/cây lá phụ nếu cần. Đế tự theo chậu, không thêm dòng đế thủ công. Chọn cách công nội bộ, bật hiển thị rồi lưu. Mẫu hiển thị phải có thành phần hợp lệ; mẫu chưa hoàn thiện có thể lưu nháp khi tắt hiển thị.
+
+Không còn checkbox xác nhận giá, công hay đã rà mẫu. Giá hiện lưu được dùng ngay; lưu thành công thì hiển thị thông báo trong khung biên tập. Nếu cấu hình sai, lỗi cũng hiển thị trong khung này và dữ liệu không bị lưu dở.
+
+## Quy tắc khách nhìn thấy
+
+- Bốn nhóm chọn: **Chậu & đế → Hoa lan → Gỗ/lũa → Cây lá phụ & decor**. Hoa tính theo cành, khách chỉ chọn một chậu/bình. Gỗ và decor có thể bỏ qua.
+- Đế bắt buộc tự đi kèm một cái, khách không bỏ/thay đế riêng. Đổi chậu sẽ bỏ đế cũ và lấy quy tắc đế của chậu mới.
+- Khách thấy giá bán của thành phần và tổng giá hoàn thiện dự kiến; công đã tính trong tổng, không có bước chọn công hay bảng vốn/tỷ lệ cộng.
+- Nhóm lưu trữ `tt` gồm rêu/phủ mặt, vật tư và phụ kiện quà tặng cũ không trả về danh mục khách, không thêm vào mẫu hoặc báo giá mới.
+- Ảnh nhập bằng link trực tiếp hoặc Google Drive công khai. Khi chưa có ảnh thật, ảnh minh họa có nhãn chỉ phục vụ xem bố cục; không có xem trước chậu tự thiết kế hoàn chỉnh.
+
+## Xử lý yêu cầu
+
+Trong **Yêu cầu đặt chậu**, mở yêu cầu và liên hệ khách để xác nhận hoa/chậu thực tế, cách sắp xếp, ngày giao và giá. Nhập giá hoàn thiện đã chốt, phí giao (nhập 0 nếu miễn phí), ghi nhận khách đồng ý trước khi chuyển sang **Đã chốt**. Tiếp tục cập nhật chuẩn bị/giao/hoàn tất theo tiến trình.
+
+Form khách có email liên hệ, số điện thoại phụ, số người nhận, khung giờ mong muốn, cách liên hệ ưu tiên và phương thức thanh toán mong muốn. Các trường phụ tùy chọn; khách chọn liên hệ qua email thì phải điền email. Sale tự gọi/nhắn/email riêng. App không tự gửi tin hoặc thu tiền. Các thông tin này chỉ nằm trong phần admin, không trả lên trang tra cứu công khai. Admin sửa được thông tin liên hệ/giao hàng và ghi lịch sử thay đổi.
+
+Trong **Giá hoàn thiện**, chọn phương thức khách được đề xuất (thống nhất riêng, chuyển khoản, thanh toán khi nhận) và ghi chú thanh toán công khai. Trong đơn, admin tự ghi nhận chưa thanh toán/đã cọc/đã đủ và ghi chú; trạng thái này không phải xác nhận từ ngân hàng.
+
+Mặc định danh sách là **Đang xử lý**, loại trừ đơn hoàn tất/hủy. Khung đơn có các nút **Bắt đầu xử lý**, **Chốt đơn**, **Chuẩn bị chậu**, **Bắt đầu giao**. Khi đơn đã chốt và xử lý xong, bấm **Xác nhận hoàn tất đơn → Hoàn tất đơn**. App ghi thời điểm, cập nhật trang tra cứu, chuyển đơn khỏi danh sách đang xử lý sang nhóm **Hoàn tất**. Đơn vẫn được giữ để tra cứu; không bị xóa. Hoàn tất không tự đánh dấu đã nhận tiền.
+
+**Ghi chú nội bộ** chỉ admin thấy. **Thông báo mới cho khách** được ghi vào lịch sử tra cứu. Phần định giá nội bộ trong yêu cầu lưu vốn/công/tỷ lệ tại thời điểm nhận; sửa bảng giá không sửa snapshot này. Đơn trước migration giữ đơn vị và giá cũ để đối chiếu.
+
+Khách nhận liên kết riêng để theo dõi; không cần tạo tài khoản. Luồng hiện tại là gửi yêu cầu, chưa thu tiền hay giữ tồn kho. Nhấn **Tải lại** để lấy yêu cầu mới. Nếu hai phiên cùng sửa, server báo xung đột; tải lại và kiểm tra trước khi lưu lại.
+
+## Thay giá và duy trì dữ liệu
+
+Sửa giá, quy tắc đế hoặc thông số sẽ tăng phiên bản bảng giá. Báo giá khách đang xem cần cập nhật trước khi gửi; yêu cầu đã gửi giữ nguyên.
+
+Nút **Xóa sản phẩm/Xóa mẫu chậu** bỏ mục khỏi danh mục, giữ bản lưu và lịch sử, không sửa đơn cũ. Sản phẩm đang nằm trong mẫu hoặc đế đang được chậu dùng cần bỏ liên kết trước khi xóa; cũng có thể tắt nhận đặt để ẩn. Mã đã xóa không được dùng lại cho hàng mới.
+
+## Lịch sử chỉnh sửa
+
+Tab **Lịch sử chỉnh sửa** lưu thao tác thêm/xóa/sửa sản phẩm, đổi tên/giá/quy tắc đế, sửa mẫu, thông số, thông tin và trạng thái đơn, cùng sự kiện đổi mật khẩu. Mở một bản ghi để xem từng trường trước–sau, thời gian Việt Nam và đối tượng thực hiện. Có tìm theo tên/mã, lọc nhóm/thao tác và phân trang 20 bản ghi. Chỉ admin đã đăng nhập được xem.
+
+Nhật ký và dữ liệu được ghi cùng transaction: lưu thất bại không sinh bản ghi thay đổi. Các bản ghi cũ giữ mô tả cũ, không tự bịa chi tiết trước–sau chưa từng lưu. Không ghi nội dung mật khẩu, hash mật khẩu hoặc token tra cứu vào lịch sử.
+
+Đổi mật khẩu tại tab **Mật khẩu**. Mật khẩu phát triển khởi tạo là `1111`; môi trường VPS dùng mật khẩu cấu hình lần đầu theo `DEPLOY.md`. Sửa biến khởi tạo không đổi mật khẩu đã lưu.
+
+Sao lưu PostgreSQL trước khi cập nhật code/migration theo [DEPLOY.md](DEPLOY.md). Restart không nạp đè lại danh mục. Không xóa volume hoặc reset database để sửa giá.

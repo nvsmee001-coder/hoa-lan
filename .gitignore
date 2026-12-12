@@ -2,3 +2,9 @@ data/
 node_modules/
 *.log
 artifacts/
+.env*
+!.env.example
+!.env.compose.example
+.next/
+.local/
+*.tsbuildinfo

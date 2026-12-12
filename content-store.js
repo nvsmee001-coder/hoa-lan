@@ -41,21 +41,22 @@ function validate(kind,input,catalog){
     return {...base,name:text(item.name,'Tên mẫu',150,true),occasion:text(item.occasion,'Dịp sử dụng',100),colors:text(item.colors,'Màu sắc',100),description:text(item.description,'Mô tả',2000),steps:text(item.steps,'Các bước thực hiện',6000),notes:text(item.notes,'Lưu ý',2000),verified:item.verified===true,laborMode:item.laborMode,lines};
   });
 }
-async function open(kind,dataDir){
+async function open(kind,dataDir,storage){
   if(!['guides','templates'].includes(kind))throw new Error('Unknown content kind');
   const file=path.join(dataDir,kind+'.json');
   let value;
-  try{value=JSON.parse(await fs.readFile(file,'utf8'));}catch(e){
+  try{value=storage?await storage.read(kind+'.json'):JSON.parse(await fs.readFile(file,'utf8'));}catch(e){
     if(e.code!=='ENOENT')throw e;
     value=JSON.parse(await fs.readFile(path.join(__dirname,kind+'.seed.json'),'utf8'));
     await atomic(value);
   }
   if(!Number.isSafeInteger(value.revision)||value.revision<1)throw new Error('Phiên bản nội dung không hợp lệ.');
   value={...value,items:validate(kind,value)};
-  async function atomic(next){const temp=file+'.tmp';await fs.writeFile(temp,JSON.stringify(next,null,2)+'\n',{mode:0o600});await fs.rename(temp,file);}
+  async function atomic(next){if(storage)return storage.write(kind+'.json',next);const temp=file+'.tmp';await fs.writeFile(temp,JSON.stringify(next,null,2)+'\n',{mode:0o600});await fs.rename(temp,file);}
   return {
-    get(admin=false){return {...value,items:admin?value.items:value.items.filter(x=>x.status==='published')};},
+    async get(admin=false){if(storage){const fresh=await storage.read(kind+'.json');value={...fresh,items:validate(kind,fresh)};}return {...value,items:admin?value.items:value.items.filter(x=>x.status==='published')};},
     async update(input,catalog){
+      if(storage){const fresh=await storage.read(kind+'.json');value={...fresh,items:validate(kind,fresh)};}
       if(input.revision!==value.revision)throw Object.assign(new Error('Nội dung đã được sửa ở cửa sổ khác. Tải lại danh sách trước khi lưu tiếp.'),{status:409});
       const now=Date.now(),items=validate(kind,input,catalog);
       const old=new Map(value.items.map(i=>[i.id,i]));

@@ -3,7 +3,7 @@
   else root.LanPricing = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const groups = ['lan', 'chau', 'tt', 'go'];
+  const groups = ['lan', 'chau', 'tt', 'go', 'decor', 'base'];
   const fail = message => { throw new Error(message); };
   function number(value, label, max = 1e10, integer = false) {
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max || (integer && !Number.isInteger(value))) fail(label + ' không hợp lệ.');
@@ -13,6 +13,7 @@
   function imageUrl(value) {
     value = text(value, 2000);
     if (!value) return '';
+    if (/^\/images\/[\w.-]+$/.test(value)) return value;
     let url;
     try { url = new URL(value); } catch { fail('Link ảnh phải bắt đầu bằng https:// hoặc http://.'); }
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) fail('Link ảnh không hợp lệ.');
@@ -37,11 +38,11 @@
     return {products, settings};
   }
   function blank(settings) {
-    return {lines:{lan:[],chau:[],tt:[],go:[]},cong:{mode:'canh',auto:true,qty:0,price:settings.laborPerPlant},markup:settings.markup,round:settings.round,customer:'',name:'',note:''};
+    return {lines:Object.fromEntries(groups.map(f=>[f,[]])),cong:{mode:'canh',auto:true,qty:0,price:settings.laborPerPlant},markup:settings.markup,round:settings.round,customer:'',name:'',note:''};
   }
   function calculate(q) {
     const sub = {};
-    for (const f of groups) sub[f] = q.lines[f].reduce((sum, l) => sum + l.qty * l.price, 0);
+    for (const f of groups) sub[f] = (q.lines[f]||[]).reduce((sum, l) => sum + l.qty * l.price, 0);
     const lanQty = q.lines.lan.reduce((sum,l) => sum + l.qty, 0);
     const congQty = q.cong.mode === 'goi' ? 1 : lanQty;
     sub.cong = congQty * q.cong.price;
@@ -56,17 +57,27 @@
     const products = new Map(catalog.products.filter(p=>p.active).map(p=>[p.id,p]));
     let count = 0;
     for (const f of groups) {
-      if (!Array.isArray(input.lines[f]) || input.lines[f].length > 200) fail('Danh sách sản phẩm không hợp lệ.');
+      const inputLines=input.lines[f]??[];
+      if (!Array.isArray(inputLines) || inputLines.length > 200) fail('Danh sách sản phẩm không hợp lệ.');
       const seen = new Set();
-      q.lines[f] = input.lines[f].map(l => {
+      q.lines[f] = inputLines.filter(l=>!(catalog.sharedDatabase&&f==='base'&&l.automatic)).map(l => {
         const p = products.get(l?.lid);
         if (!p || p.f !== f || seen.has(p.id)) fail('Sản phẩm đã ngừng bán hoặc không có trong bảng giá. Hãy cập nhật bảng giá.');
         seen.add(p.id);
-        const qty = number(l.qty, 'Số lượng ' + p.name, 10000, f === 'lan' || f === 'chau');
+        const qty = number(l.qty, 'Số lượng ' + p.name, 10000, ['lan','chau','base'].includes(f));
         if (!qty) fail('Số lượng phải lớn hơn 0.');
         count++;
         return {lid:p.id, name:p.name, unit:p.unit, price:p.price, img:p.img, qty};
       });
+    }
+    if(catalog.sharedDatabase){
+      if(q.lines.chau.length>1||q.lines.chau.some(l=>l.qty!==1))fail('Mỗi cấu hình chỉ chọn một chậu, số lượng 1.');
+      const rule=(catalog.baseRules||[]).find(r=>r.potId===q.lines.chau[0]?.lid);
+      if(q.lines.base.some(l=>!rule||l.lid!==rule.baseId||l.qty!==1))fail('Đế phải đi cùng đúng chậu đã chọn.');
+      if(rule){
+        const base=products.get(rule.baseId);if(!base||base.f!=='base')fail('Đế bắt buộc đang ngừng nhận đặt.');
+        q.lines.base=[{lid:base.id,name:base.name,unit:base.unit,img:base.img,qty:1,price:rule.pricing==='included'?0:base.price,automatic:true,includedInPot:rule.pricing==='included'}];
+      }
     }
     if (!count) fail('Hãy chọn ít nhất một sản phẩm.');
     if (!['canh','goi'].includes(input.cong?.mode)) fail('Cách tính công không hợp lệ.');

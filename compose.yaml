@@ -1,0 +1,62 @@
+name: hoa-lan-shop
+services:
+  database:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hoa_lan_shop
+      POSTGRES_USER: hoa_lan_shop
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - shop_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hoa_lan_shop -d hoa_lan_shop"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [shop_private]
+  app:
+    build:
+      context: ./hoa-lan-shop
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://hoa_lan_shop:${DB_PASSWORD:?Set DB_PASSWORD}@database:5432/hoa_lan_shop
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:?Set ADMIN_INITIAL_PASSWORD}
+    ports:
+      - "127.0.0.1:${SHOP_PORT:-3202}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/catalog').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 8s
+      start_period: 30s
+      retries: 12
+    networks: [shop_private]
+  internal:
+    build:
+      context: .
+      dockerfile: Dockerfile.internal
+    restart: unless-stopped
+    user: "${APP_UID:?Set APP_UID}:${APP_GID:?Set APP_GID}"
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATA_DIR: /legacy-data
+      SHOP_ORIGIN: https://dathoa.smee.vn
+      DATABASE_URL: postgresql://hoa_lan_shop:${DB_PASSWORD:?Set DB_PASSWORD}@database:5432/hoa_lan_shop
+    volumes:
+      - ${LEGACY_DATA_DIR:?Set LEGACY_DATA_DIR}:/legacy-data:ro
+    ports:
+      - "127.0.0.1:${INTERNAL_PORT:-3102}:3000"
+    networks: [shop_private]
+volumes:
+  shop_pgdata:
+networks:
+  shop_private:

@@ -1,0 +1,37 @@
+import {createHash,randomBytes,timingSafeEqual,scryptSync} from 'node:crypto';
+import {database,passwordHash} from './db';
+import {internal,calculate} from './shop-catalog';
+import {fail,clean,amount} from './errors';
+import {publicQuote} from './public-quote';
+import {customerData} from './customer';
+import {recordAudit} from './audit';
+import {statuses,type Status,type Choice,type PublicQuote,type LaborMode} from './types';
+export {ShopError,clean,amount} from './errors';
+export {adminOrders,updateOrder} from './order-management';
+export {auditHistory} from './audit';
+export {internal,calculate,validateCustomerPot,publicCatalog,adminCatalog,createQuote,saveCatalog,deleteCatalog} from './shop-catalog';
+const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
+export async function createOrder(input:Record<string,unknown>){
+ const key=clean(input.idempotencyKey,'Mã gửi yêu cầu',100),quoteId=clean(input.quoteId,'Báo giá',100);
+ const customer=customerData(input);
+ const fingerprint=hash(JSON.stringify({quoteId,customer}));const db=await database();
+ return db.transaction(async c=>{
+   if(process.env.DATABASE_URL)await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[key]);
+   const previous=await c.query<{code:string;access_token:string;request_hash:string}>('SELECT code,access_token,request_hash FROM orders WHERE idempotency_key=$1',[key]);
+   if(previous.rows.length){const p=previous.rows[0];if(p.request_hash!==fingerprint)fail('Mã gửi yêu cầu đã được dùng cho nội dung khác.',409);return {code:p.code,token:p.access_token};}
+   const found=await c.query<{public_data:PublicQuote;private_data:{choices:Choice[];laborMode?:LaborMode;calculation?:Record<string,unknown>};expires_at:Date;revision:number}>('SELECT * FROM quotes WHERE id=$1',[quoteId]);const row=found.rows[0];if(!row||new Date(row.expires_at).getTime()<Date.now())fail('Giá dự kiến đã hết hạn. Hãy tính lại trước khi gửi.',409);
+   await c.query('SELECT id FROM settings WHERE id=1 FOR SHARE');const d=await internal(c);if(row.revision!==d.settings.revision)fail('Bảng giá đã thay đổi. Hãy xem lại giá trước khi gửi yêu cầu.',409);const recalculated=calculate(row.private_data.choices,d.products,d.settings,row.private_data.laborMode||d.settings.defaultLaborMode,d.baseRules,true);if(recalculated.total!==row.public_data.total)fail('Giá dự kiến cần được tính lại.',409);
+   const id=randomBytes(16).toString('hex'),token=randomBytes(32).toString('hex'),code='HL-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'-'+id.slice(0,6).toUpperCase();
+   await c.query('INSERT INTO orders(id,code,access_token,idempotency_key,request_hash,customer,snapshot,pricing_snapshot) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb)',[id,code,token,key,fingerprint,JSON.stringify(customer),JSON.stringify(row.public_data),JSON.stringify(row.private_data.calculation||{})]);
+   for(let i=0;i<row.public_data.items.length;i++)await c.query('INSERT INTO order_items(order_id,position,data) VALUES($1,$2,$3::jsonb)',[id,i,JSON.stringify(row.public_data.items[i])]);
+   if(!(d.settings.paymentMethods||['discuss','bank_transfer','cash_on_delivery']).includes(customer.paymentMethod))fail('Cách thanh toán vừa thay đổi. Hãy tải lại danh mục và chọn lại.');
+   await c.query('INSERT INTO order_events(order_id,status,public_note) VALUES($1,$2,$3)',[id,'new','Cửa hàng đã nhận yêu cầu và sẽ liên hệ xác nhận mẫu, giá và giao hàng.']);
+   await recordAudit(c,{entity:'order',id,name:code,operation:'create',action:'Khách gửi yêu cầu đặt chậu',actor:'Khách hàng',after:{status:'new',customer,total:row.public_data.total}});
+   return {code,token};
+ });
+}
+export async function publicOrder(token:string){if(!/^[a-f0-9]{64}$/.test(token))return null;const db=await database(),r=await db.query<Record<string,any>>('SELECT id,code,status,snapshot,confirmed_total,delivery_fee,completed_at,payment_status,created_at,updated_at FROM orders WHERE access_token=$1',[token]);const o=r.rows[0];if(!o)return null;const events=await db.query('SELECT status,public_note,created_at FROM order_events WHERE order_id=$1 ORDER BY id',[o.id]);return {code:o.code,status:o.status,quote:publicQuote(o.snapshot),confirmedTotal:o.confirmed_total==null?null:Number(o.confirmed_total),deliveryFee:o.delivery_fee==null?null:Number(o.delivery_fee),createdAt:o.created_at,completedAt:o.completed_at,paymentStatus:o.payment_status,events:events.rows};}
+export async function login(password:string){const db=await database(),r=await db.query<{password_hash:string}>('SELECT password_hash FROM admins WHERE id=1');const [salt,encoded]=r.rows[0].password_hash.split(':');if(typeof password!=='string'||password.length>200||!timingSafeEqual(scryptSync(password,salt,64),Buffer.from(encoded,'hex')))fail('Mật khẩu chưa đúng.',401);const token=randomBytes(32).toString('hex');await db.query('DELETE FROM sessions WHERE expires_at<now()');await db.query('INSERT INTO sessions(token_hash,expires_at) VALUES($1,$2)',[hash(token),new Date(Date.now()+12*3600000).toISOString()]);return token;}
+export async function authenticated(token?:string){if(!token||!/^[a-f0-9]{64}$/.test(token))return false;return !!(await (await database()).query('SELECT token_hash FROM sessions WHERE token_hash=$1 AND expires_at>now()',[hash(token)])).rows.length;}
+export async function logout(token:string){await (await database()).query('DELETE FROM sessions WHERE token_hash=$1',[hash(token)]);}
+export async function changePassword(current:string,next:string,token:string){await login(current).then(logout);if(typeof next!=='string'||next.length<8||next.length>200)fail('Mật khẩu mới cần từ 8 đến 200 ký tự.');await (await database()).transaction(async c=>{await c.query('UPDATE admins SET password_hash=$1 WHERE id=1',[passwordHash(next)]);await recordAudit(c,{entity:'account',id:'1',name:'Admin',operation:'password',action:'Đổi mật khẩu admin'});await c.query('DELETE FROM sessions WHERE token_hash<>$1',[hash(token)]);});}

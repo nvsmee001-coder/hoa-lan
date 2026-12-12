@@ -1,7 +1,7 @@
 'use strict';
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const P=LanPricing, F=[{k:'lan',n:'Hoa lan',u:'cây'},{k:'cong',n:'Công cắm',u:'cây'},{k:'chau',n:'Chậu',u:'cái'},{k:'tt',n:'Trang trí',u:'cái'},{k:'go',n:'Gỗ lũa',u:'cái'}];
+const P=LanPricing, F=[{k:'lan',n:'Hoa lan',u:'cành'},{k:'cong',n:'Công cắm',u:'cành'},{k:'chau',n:'Chậu',u:'cái'},{k:'tt',n:'Vật tư lưu trữ',u:'cái'},{k:'go',n:'Gỗ lũa',u:'cái'},{k:'decor',n:'Cây lá phụ / decor',u:'cây'},{k:'base',n:'Đế chậu',u:'cái'}];
 const FN=Object.fromEntries(F.map(f=>[f.k,f]));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtM=n=>Math.round(n||0).toLocaleString('vi-VN'), fmtQ=n=>(n||0).toLocaleString('vi-VN',{maximumFractionDigits:2});
@@ -9,6 +9,12 @@ const fmtD=t=>new Date(t).toLocaleString('vi-VN');
 const clone=o=>JSON.parse(JSON.stringify(o));
 const SV='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 const ICON={lan:SV+'<path d="M16 15c-3-6-9-6-10-2s4 6 10 2zM16 15c3-6 9-6 10-2s-4 6-10 2zM16 15c-5 1-7 6-4 8s4-3 4-8zM16 15c5 1 7 6 4 8s-4-3-4-8z"/><circle cx="16" cy="15" r="2"/></svg>',cong:SV+'<circle cx="9" cy="23" r="3.5"/><circle cx="23" cy="23" r="3.5"/><path d="M11.5 20.5 22 6M20.5 20.5 10 6"/></svg>',chau:SV+'<path d="M7 13h18l-3 13H10zM5 9h22v4H5z"/></svg>',tt:SV+'<path d="M16 16 6 10v12zM16 16l10-6v12zM16 16l-4 10M16 16l4 10"/></svg>',go:SV+'<path d="M4 22c6-1 9-4 13-4s7 2 11-1M10 20c1-4 0-7-3-10M18 18c2-3 5-5 9-5"/></svg>'};
+ICON.decor=ICON.lan;ICON.base=ICON.chau;
+for(const f of F.filter(f=>['decor','base'].includes(f.k))){
+  $('#sec-go').insertAdjacentHTML('afterend',`<section class="fac" id="sec-${f.k}"><header><span class="ico" data-ico="${f.k}"></span><h2>${f.n}<small>${f.k==='base'?'Đế bắt buộc tự đi theo đúng chậu':'Cây lá phụ, cỏ, hoa phụ và trúc'}</small></h2><b class="sub" id="sub-${f.k}">0</b></header><div id="lines-${f.k}"></div>${f.k==='decor'?'<div class="facts"><button class="btn pri" data-pick="decor">Chọn từ thư viện</button></div>':''}</section>`);
+  $('[data-go="go"]').parentElement.insertAdjacentHTML('beforeend',`<button data-go="${f.k}"><b>${f.n}</b><span id="nv-${f.k}">0</span></button>`);
+  $('#productGroup').insertAdjacentHTML('beforeend',`<option value="${f.k}">${f.n}</option>`);
+}
 $$('[data-ico]').forEach(el=>el.innerHTML=ICON[el.dataset.ico]);
 let catalog=null, q=null, hist=[], authenticated=false, view='calc', editingId=null, adminDirty=false;
 let loading=false, saving=false, toastTimer, modalGroup='lan', modalFocus=null;
@@ -32,7 +38,7 @@ function decimal(value,label,max=10000,integer=false){
   const s=String(value).trim();const n=Number(s.replace(',','.'));
   if(!/^\d+(?:[.,]\d{1,2})?$/.test(s)||n>max||(integer&&!Number.isInteger(n)))throw new Error(label+(integer?' cần là số nguyên':' không hợp lệ')+'.');return n;
 }
-function thumb(p){let url='';try{url=P.imageUrl(p.img);}catch{}return url?`<img src="${esc(url)}" alt="${esc(p.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:ICON[p.f];}
+function thumb(p){let url='';try{url=P.imageUrl(p.img);if(url.startsWith('/images/')&&catalog?.sharedDatabase)url=catalog.customerOrigin+url;}catch{}return url?`<img src="${esc(url)}" alt="${esc(p.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:ICON[p.f];}
 // Link sai/quyền Drive chưa công khai không làm vỡ thẻ sản phẩm.
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG'){const el=e.target;el.replaceWith(Object.assign(document.createElement('span'),{className:'image-fallback',textContent:'Ảnh chưa mở được'}));}},true);
 function draftStore(){try{localStorage.setItem('lanq.v2.draft',JSON.stringify(q));}catch{ /* Bản nháp tạm; báo giá chỉ báo lưu thành công sau khi VPS xác nhận. */ }}
@@ -44,6 +50,7 @@ function alignDraft(source){
     if(!Array.isArray(source.lines[f]))continue;
     const seen=new Set();
     for(const l of source.lines[f]){
+      if(catalog.sharedDatabase&&f==='base'&&l.automatic)continue;
       const p=products.get(l.lid);
       if(!p||p.f!==f){removed.push(l.name||'Sản phẩm');continue;}
       if(seen.has(p.id)||!Number.isFinite(l.qty)||l.qty<=0||l.qty>10000||(['lan','chau'].includes(f)&&!Number.isInteger(l.qty)))continue;
@@ -54,20 +61,28 @@ function alignDraft(source){
   for(const key of ['customer','name','note'])fresh[key]=typeof source[key]==='string'?source[key]:'';
   return {fresh,removed};
 }
-function totals(){return P.calculate(q);}
+function totals(){
+  if(catalog?.sharedDatabase){
+    q.lines.base=q.lines.base.filter(l=>!l.automatic);
+    if(P.groups.some(f=>q.lines[f].length))q=P.quoteFromCatalog(q,catalog);
+  }
+  return P.calculate(q);
+}
 function renderLines(f){
-  $('#lines-'+f).innerHTML=q.lines[f].map((l,i)=>`<div class="ln" data-f="${f}" data-i="${i}">
+  $('#lines-'+f).innerHTML=(q.lines[f]||[]).map((l,i)=>`<div class="ln" data-f="${f}" data-i="${i}">
     <span class="th"><span class="ph">${thumb({...l,f})}</span></span>
     <div class="nm"><strong>${esc(l.name)}</strong><div class="sm">${fmtM(l.price)} đ / ${esc(l.unit)}</div></div>
     <label class="fq"><span>Số lượng (${esc(l.unit)})</span><span class="qs"><button type="button" class="sb" data-st="-1" aria-label="Bớt ${esc(l.name)}">−</button><input class="f-in num" data-qty inputmode="${['lan','chau'].includes(f)?'numeric':'decimal'}" aria-label="Số lượng ${esc(l.name)}" value="${fmtQ(l.qty)}"><button type="button" class="sb" data-st="1" aria-label="Thêm ${esc(l.name)}">+</button></span></label>
     <div class="fp sm">Theo bảng giá chung</div><output class="tt">${fmtM(l.qty*l.price)} đ</output><button class="x" data-remove aria-label="Xóa ${esc(l.name)}">×</button></div>`).join('')||'<p class="empty">Chưa chọn sản phẩm.</p>';
+  if(catalog?.sharedDatabase&&f==='base')$$('#lines-base .ln').forEach(el=>{el.querySelectorAll('button,input').forEach(control=>control.disabled=true);el.querySelector('.fp').textContent='Đế tự đi kèm theo chậu';});
 }
 function syncLabor(){
   const goi=q.cong.mode==='goi';$$('input[name=cm]').forEach(el=>el.checked=el.value===q.cong.mode);
-  $('#cqWrap').hidden=goi;$('#cQty').value=fmtQ(totals().lanQty);$('#cPrice').value=fmtM(q.cong.price);$('#cpL').textContent=goi?'Công trọn gói':'Đơn giá công / cây';
+  $('#cqWrap').hidden=goi;$('#cQty').value=fmtQ(totals().lanQty);$('#cPrice').value=fmtM(q.cong.price);$('#cpL').textContent=goi?'Công trọn gói':'Đơn giá công / cành';
 }
 function update(){
   if(!q)return;const c=totals();
+  if(catalog.sharedDatabase)renderLines('base');
   for(const f of F){$('#sub-'+f.k).textContent=fmtM(c.sub[f.k])+' đ';$('#nv-'+f.k).textContent=fmtM(c.sub[f.k])+' đ';}
   $('#cQty').value=fmtQ(c.lanQty);$('#sell').innerHTML=`${fmtM(c.sell)} <small>đ</small>`;$('#mSell').textContent=fmtM(c.sell)+' đ';
   $('#cost').textContent=fmtM(c.cost)+' đ';$('#profit').textContent=fmtM(c.profit)+' đ';$('#pmg').textContent=c.sell?'· '+(c.profit/c.sell*100).toLocaleString('vi-VN',{maximumFractionDigits:1})+'% trên giá bán':'';
@@ -76,6 +91,7 @@ function update(){
   draftStore();
 }
 function renderQuote(){
+  if(catalog.sharedDatabase)totals();
   P.groups.forEach(renderLines);syncLabor();$('#mk').value=fmtQ(q.markup);$('#roundLabel').textContent=q.round?'Làm tròn lên bội số '+fmtM(q.round)+' đ':'Không làm tròn';
   $('#cus').value=q.customer;$('#qn').value=q.name;$('#nt').value=q.note;update();
 }
@@ -90,6 +106,8 @@ function renderModal(){
   const list=filteredProducts(modalGroup,$('#mq').value);$('#mbody').innerHTML=list.length?'<div class="tiles">'+list.map(productCard).join('')+'</div>':'<p class="hempty">Chưa có sản phẩm phù hợp. Admin có thể thêm trong mục Quản trị.</p>';
 }
 function addProduct(id){const p=validProducts().find(p=>p.id===id);if(!p)return;const lines=q.lines[p.f],existing=lines.find(l=>l.lid===id);
+  if(catalog.sharedDatabase&&p.f==='base'){toast('Đế bắt buộc được tự thêm khi chọn đúng chậu.');return;}
+  if(catalog.sharedDatabase&&p.f==='chau'){q.lines.chau=[{lid:p.id,name:p.name,unit:p.unit,price:p.price,img:p.img,qty:1}];renderQuote();toast('Đã chọn '+p.name);return;}
   if(existing){existing.qty=Math.min(10000,existing.qty+1);}else lines.push({lid:p.id,name:p.name,unit:p.unit,price:p.price,img:p.img,qty:1});
   renderLines(p.f);update();toast('Đã thêm '+p.name);}
 function resetQuote(){if(!catalog)return;q=P.blank(catalog.settings);renderQuote();toast('Đã bắt đầu báo giá mới.');}
@@ -154,9 +172,9 @@ function renderAdmin(){
     <section class="admin-panel" id="productEditor"><p class="sm">Chọn một sản phẩm để sửa hoặc bấm “+ Thêm”.</p></section></div>
     <div class="admin-columns"><form class="admin-panel" id="settingsForm"><h2>Thông số tính giá</h2>
       <label>Tên cửa hàng / ứng dụng<input class="f-in" id="settingName" value="${esc(s.shopName)}" maxlength="100" required></label>
-      <div class="two"><label>Công cắm / cây (đ)<input class="f-in" id="settingLabor" inputmode="numeric" value="${fmtM(s.laborPerPlant)}" required></label><label>Công trọn gói (đ)<input class="f-in" id="settingPackage" inputmode="numeric" value="${fmtM(s.laborPackage)}" required></label></div>
+      <div class="two"><label>Công cắm / cành (đ)<input class="f-in" id="settingLabor" inputmode="numeric" value="${fmtM(s.laborPerPlant)}" required></label><label>Công trọn gói (đ)<input class="f-in" id="settingPackage" inputmode="numeric" value="${fmtM(s.laborPackage)}" required></label></div>
       <div class="two"><label>Tỷ lệ cộng trên giá vốn (%)<input class="f-in" id="settingMarkup" inputmode="decimal" value="${fmtQ(s.markup)}" required></label><label>Bước làm tròn lên (đ)<input class="f-in" id="settingRound" inputmode="numeric" value="${fmtM(s.round)}" required></label></div>
-      <p class="sm">Bước làm tròn 0 = không làm tròn. Công theo cây dựa trên tổng số cây hoa đã chọn. Công trọn gói áp dụng một lần cho cả chậu.</p>
+      <p class="sm">Bước làm tròn 0 = không làm tròn. Công theo cây dựa trên tổng số cành hoa đã chọn. Công trọn gói áp dụng một lần cho cả chậu.</p>
       <button class="btn pri">Lưu thông số</button><p class="form-msg" id="settingsMessage" role="status"></p></form>
     <form class="admin-panel" id="passwordForm"><h2>Đổi mật khẩu admin</h2><label>Mật khẩu hiện tại<input class="f-in" id="oldPassword" type="password" autocomplete="current-password" required></label><label>Mật khẩu mới<input class="f-in" id="newPassword" type="password" autocomplete="new-password" minlength="4" maxlength="200" required></label><label>Nhập lại mật khẩu mới<input class="f-in" id="repeatPassword" type="password" autocomplete="new-password" minlength="4" required></label><button class="btn pri">Đổi mật khẩu</button><p class="form-msg" id="passwordMessage" role="status"></p></form></div>`;
   adminDirty=false;editingId=null;renderAdminList();
@@ -164,13 +182,13 @@ function renderAdmin(){
 }
 function renderAdminList(){const term=normalize($('#adminSearch').value);const products=catalog.products.filter(p=>normalize(p.name).includes(term));$('#adminList').innerHTML=products.map(p=>`<button class="admin-item" data-edit="${esc(p.id)}"><span><strong>${esc(p.name)}</strong><small>${FN[p.f].n} · ${esc(p.unit)}${p.active?'':' · Đang ẩn'}</small></span><b>${fmtM(p.price)} đ</b></button>`).join('')||'<p class="sm">Chưa có sản phẩm.</p>';}
 function editProduct(id){
-  const p=catalog.products.find(p=>p.id===id)||{id:'',f:'lan',name:'',unit:'cây',price:0,img:'',description:'',color:'',size:'',active:true};editingId=p.id;
+  const p=catalog.products.find(p=>p.id===id)||{id:'',f:'lan',name:'',unit:'cành',price:0,img:'',description:'',color:'',size:'',active:true};editingId=p.id;
   $('#productEditor').innerHTML=`<form id="productForm"><h2>${p.id?'Sửa sản phẩm':'Thêm sản phẩm'}</h2><label>Tên sản phẩm<input class="f-in" id="editName" value="${esc(p.name)}" maxlength="150" required></label><div class="two"><label>Nhóm<select class="f-in" id="editGroup">${groupOptions(p.f)}</select></label><label>Đơn vị tính<input class="f-in" id="editUnit" value="${esc(p.unit)}" maxlength="30" required></label></div><label>Đơn giá vốn (đ)<input class="f-in" id="editPrice" value="${fmtM(p.price)}" inputmode="numeric" required></label>
     <label>Link ảnh<input class="f-in" id="editImage" type="url" value="${esc(p.img)}" placeholder="https://…" maxlength="2000"></label><p class="sm">Dán link ảnh trực tiếp từ dịch vụ lưu ảnh, hoặc link Google Drive đã bật “Bất kỳ ai có đường liên kết”. Link trang bài đăng có thể không hiện ảnh.</p><div class="image-preview" id="editPreview">${thumb(p)}</div><p class="sm">Ảnh chỉ được tải từ link; ứng dụng không nhận tải ảnh lên.</p>
     <div class="two"><label>Màu sắc<input class="f-in" id="editColor" value="${esc(p.color)}" maxlength="80"></label><label>Quy cách / kích thước<input class="f-in" id="editSize" value="${esc(p.size)}" maxlength="150" placeholder="VD: 2 cành, chậu 30 cm"></label></div><label>Mô tả / dấu hiệu nhận biết<textarea class="f-in" id="editDescription" rows="4" maxlength="2000">${esc(p.description)}</textarea></label><label class="chk"><input id="editActive" type="checkbox" ${p.active?'checked':''}> Hiện cho sale</label><div class="frow"><button class="btn pri">Lưu sản phẩm</button>${p.id?'<button type="button" class="btn" id="deleteProduct">Xóa sản phẩm</button>':''}</div><p class="form-msg" id="productMessage" role="status"></p></form>`;
   $('#editName').focus();
 }
-function applyCatalog(next){const {fresh,removed}=alignWith(next);catalog=next;q=fresh;$('#shopTitle').textContent=next.settings.shopName;document.title=next.settings.shopName;renderQuote();renderProducts();renderModal();resources?.catalogChanged();return removed;}
+function applyCatalog(next){const {fresh,removed}=alignWith(next);catalog=next;q=fresh;$('#sec-tt').hidden=!!next.sharedDatabase;$('[data-go="tt"]').hidden=!!next.sharedDatabase;$('#shopTitle').textContent=next.settings.shopName;document.title=next.settings.shopName;renderQuote();renderProducts();renderModal();resources?.catalogChanged();return removed;}
 function alignWith(next){const old=catalog;catalog=next;const result=alignDraft(q);catalog=old;return result;}
 async function persistCatalog(next){
   const saved=await api('/api/admin/catalog',{method:'PUT',body:JSON.stringify({...next,revision:catalog.revision})});applyCatalog(saved);adminDirty=false;
@@ -196,7 +214,7 @@ document.addEventListener('input',e=>{
   if(t.closest('#adminBody')&&t.closest('form')){t.closest('form').dataset.dirty='true';updateDirty();}
   if(t.hasAttribute('data-qty')){
     const line=t.closest('.ln'),f=line.dataset.f,l=q.lines[f][Number(line.dataset.i)];
-    try{const n=decimal(t.value,'Số lượng',10000,['lan','chau'].includes(f));if(n<=0)throw new Error('Số lượng phải lớn hơn 0. Dùng nút × để xóa sản phẩm.');l.qty=n;t.setCustomValidity('');t.removeAttribute('aria-invalid');line.querySelector('.tt').textContent=fmtM(l.qty*l.price)+' đ';update();}
+    try{const n=decimal(t.value,'Số lượng',10000,['lan','chau','base'].includes(f));if(n<=0)throw new Error('Số lượng phải lớn hơn 0. Dùng nút × để xóa sản phẩm.');if(catalog.sharedDatabase&&f==='chau'&&n!==1)throw new Error('Mỗi cấu hình chỉ có một chậu.');l.qty=n;t.setCustomValidity('');t.removeAttribute('aria-invalid');line.querySelector('.tt').textContent=fmtM(l.qty*l.price)+' đ';update();}
     catch(err){t.setCustomValidity(err.message);t.setAttribute('aria-invalid','true');}return;
   }
   if(['cus','qn','nt'].includes(t.id)){q[{cus:'customer',qn:'name',nt:'note'}[t.id]]=t.value;update();}
@@ -218,7 +236,7 @@ document.addEventListener('click',async e=>{
   if(b.dataset.go){$('#sec-'+b.dataset.go).scrollIntoView({behavior:'smooth'});return;}
   if(b.dataset.st||b.hasAttribute('data-remove')){
     const line=b.closest('.ln'),f=line.dataset.f,i=Number(line.dataset.i),l=q.lines[f][i];
-    if(b.hasAttribute('data-remove'))q.lines[f].splice(i,1);else{l.qty=Math.max(0,Math.min(10000,Math.round((l.qty+Number(b.dataset.st))*100)/100));if(!l.qty)q.lines[f].splice(i,1);}
+    if(b.hasAttribute('data-remove'))q.lines[f].splice(i,1);else{l.qty=Math.max(0,Math.min(catalog.sharedDatabase&&f==='chau'?1:10000,Math.round((l.qty+Number(b.dataset.st))*100)/100));if(!l.qty)q.lines[f].splice(i,1);}
     renderLines(f);update();return;
   }
   if(b.dataset.history){const h=hist.find(h=>h.id===b.dataset.history);if(!h)return;if(q&&P.groups.some(f=>q.lines[f].length)&&!confirm('Thay bản đang soạn bằng báo giá này và áp dụng bảng giá hiện tại?'))return;const result=alignDraft(h);q=result.fresh;renderQuote();switchView('calc');window.scrollTo({top:0,behavior:'smooth'});toast('Đang tính lại theo bảng giá hiện tại'+(result.removed.length?'; đã bỏ sản phẩm ngừng bán.':'.'));return;}

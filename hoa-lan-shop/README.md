@@ -1,0 +1,89 @@
+# Hoa Lan Shop — bản khách hàng
+
+Trang đặt chậu bằng Next.js + TypeScript ở `dathoa.smee.vn`: khách chọn mẫu hoặc tự thiết kế, xem giá dự kiến và gửi yêu cầu. Landing hiện có chỉ cần liên kết sang đây. Production dùng **PostgreSQL chung với bản nội bộ `hoalan.smee.vn`**; admin riêng, danh mục/giá/thông số chung và dữ liệu nghiệp vụ tách bảng.
+
+## Chạy tại máy phát triển
+
+Yêu cầu Node.js 22 hoặc 24 LTS.
+
+```bash
+npm ci
+npm run dev
+```
+
+Mở **http://127.0.0.1:3202**. Trang admin: **/quan-tri**.
+
+Máy không có `DATABASE_URL` dùng **PGlite**, một bản PostgreSQL nhúng, lưu ở `.local/database`. Mật khẩu admin khởi tạo cho chế độ phát triển là **1111**, đổi được trong admin. Đây không phải JSON/localStorage và cũng không phải cấu hình database production.
+
+Nếu đã khai báo `DATABASE_URL`, app dùng PostgreSQL qua driver `pg`. Mật khẩu khởi tạo chỉ được đọc ở migration đầu tiên; sửa biến môi trường không ghi đè mật khẩu đã có trong database.
+
+## Luồng đã xây
+
+- Trang gốc là màn hình hai lựa chọn: chọn mẫu hoặc tự thiết kế, có ảnh trang trí và chuyển động nhẹ. Đây là lối vào phần đặt hàng từ website chính.
+- Lọc mẫu theo giá nhập tay/khoảng giá, dịp sử dụng, vị trí đặt, màu; sắp xếp theo giá.
+- Danh mục xuất phát từ 17 sản phẩm của bản nội bộ. Hoa bán theo **cành**; giá cũ theo cây giữ để đối chiếu, không tự chia giá hoặc suy diễn sức chứa chậu. Giá hiện lưu được dùng trực tiếp; admin sửa và lưu, không có ô xác nhận giá/công/mẫu.
+- Mỗi yêu cầu khách chỉ chọn một chậu, số lượng 1; chọn chậu khác thay chậu cũ. API cũng chặn nhiều chậu. Cho phép tính thử từng phần trước, nhưng phải có chậu mới gửi yêu cầu được.
+- Ảnh thành phần vuông lớn, bấm xem ảnh chi tiết. Bảng “Chậu lan của bạn” chia bốn tab Chậu & đế / Hoa / Lũa / Cây lá phụ & decor. Công được gộp trong tổng giá hoàn thiện; khách không chọn công hay thấy thông số định giá nội bộ.
+- Chậu có thể bắt buộc đi kèm một đế do admin cấu hình. Đế tự thêm đúng một lần, không cho khách bỏ/thay riêng. Giá đế có thể đã gộp trong chậu hoặc cộng riêng một lần. Đổi chậu sẽ đổi/bỏ đế tương ứng.
+- Tự thiết kế không có ảnh xem trước chậu hoàn chỉnh; ảnh từng thành phần dùng để nhận biết.
+- Gửi yêu cầu, chống gửi trùng bằng idempotency key, liên kết riêng để theo dõi.
+- Yêu cầu lưu email, điện thoại phụ, điện thoại người nhận, cách liên hệ, khung giờ giao và thanh toán mong muốn. Các trường phụ là tùy chọn; chọn liên hệ qua email thì cần email. Đây là thu thập thông tin để sale liên hệ riêng, không gửi mail/tin nhắn hay thu tiền tự động.
+- Admin quản lý yêu cầu, giá chốt, phí giao, ghi nhận khách đồng ý, ghi chú riêng/công khai, sản phẩm, mẫu, thông số và mật khẩu.
+- Admin có tổng quan, điều hướng riêng và sáu nhóm thành phần rõ ràng; lọc theo tình trạng, loại cây lá/decor và tìm kiếm. Danh sách admin tối đa 6 mục/trang; thống kê yêu cầu đếm toàn bộ database, danh sách xử lý tải 500 yêu cầu gần nhất.
+- Mẫu và thành phần phía khách hiển thị tối đa 6 sản phẩm/trang (3 cột × 2 hàng trên desktop đủ rộng). Đổi trang giữ lựa chọn; đổi bộ lọc quay về trang đầu. Phân trang hiển thị trên dữ liệu đã tải; không thêm hay sửa sản phẩm thật để minh họa nhiều trang.
+- Lưu snapshot giá/cấu hình và lịch sử xử lý. Đổi bảng giá không đổi yêu cầu cũ.
+- Đơn có nhóm đang xử lý/hoàn tất/đã hủy; nút hoàn tất có bước xác nhận, ghi thời điểm đóng đơn và lịch sử cho khách. Thanh toán/cọc là trạng thái admin ghi nhận thủ công.
+- Tab lịch sử ghi thêm/xóa/đổi giá/đổi tên/thông số/mẫu/đơn và đổi mật khẩu. Có thời gian, đối tượng, trường trước–sau; không lưu mật khẩu hay token. Xóa khỏi danh mục giữ bản lưu và snapshot đơn cũ.
+- API công khai không trả giá vốn/tỷ lệ cộng; ghi chú nội bộ và thông tin liên hệ không được trả về trang tra cứu công khai.
+
+Danh mục khởi tạo lấy nguyên từ `data/catalog.json` và mẫu lấy từ `data/templates.json` của bản nội bộ tại thời điểm chuyển. Bản sao độc lập nằm ở `lib/internal/`; không đọc dữ liệu demo đang chạy. Các mẫu gốc còn là dữ liệu tham khảo chưa được cửa hàng xác nhận. Dữ liệu `img`/`image` gốc giữ nguyên. Khi chưa có ảnh thật, lớp giao diện dùng ảnh minh họa có nhãn để duyệt bố cục; ảnh thật do admin nhập luôn được ưu tiên. Nguồn ảnh và prompt tại [public/images/ILLUSTRATIONS.md](public/images/ILLUSTRATIONS.md). Admin hỗ trợ link ảnh trực tiếp và link Google Drive công khai. Không có upload ảnh.
+
+Danh mục nội bộ chưa có cây decor hoặc đế riêng. Không tự tạo tên, giá hay quan hệ chậu–đế cho hàng chưa được cửa hàng cung cấp. Admin thêm hàng thật vào nhóm **Cây lá phụ & decor** (cây/lá, cỏ, hoa phụ, trúc, chi tiết decor) hoặc **Đế chậu**. Nhóm `tt` cũ gồm vật tư/phủ mặt/phụ kiện quà tặng được lưu trữ, ẩn khỏi danh mục khách và không thể đưa vào báo giá mới; chi phí này nằm trong định mức công hoàn thiện.
+
+**Thiết lập danh mục:** làm theo [ADMIN.md](ADMIN.md), sửa giá/cành và công thực tế, thêm đế/decor đúng hàng và sửa thành phần mẫu. Nhấn lưu là áp dụng; mẫu hiển thị cần cấu hình hợp lệ, không có bước tích xác nhận. Không tự đưa hàng/giá trong bài kiểm thử vào dữ liệu thật.
+
+## Đường link từ landing
+
+- Màn hình hai lựa chọn: `https://dathoa.smee.vn/`
+- Chọn mẫu trực tiếp: `https://dathoa.smee.vn/#mau-chau`
+- Tự thiết kế trực tiếp: `https://dathoa.smee.vn/#tu-thiet-ke`
+
+Domain shop là `dathoa.smee.vn`; landing chỉ cần thêm liên kết đến trang này. Hai phía chỉ cần liên kết bằng URL.
+
+## Database
+
+Các bảng được tạo bởi migration có phiên bản trong `lib/db.ts`: `products`, `pot_base_rules`, `recipes`, `guides`, `settings`, `admins`, `sessions`, `quotes`, `orders`, `order_items`, `order_events`, `admin_audit`, `migrations`, `catalog_migration_backups`, `internal_documents`, `internal_quotes`, `internal_imports`. Thuộc tính danh mục lưu bằng JSONB trong PostgreSQL; liên kết chậu–đế, yêu cầu/chi tiết/lịch sử/phiên có bảng riêng và ràng buộc quan hệ.
+
+Công thức giữ logic bản nội bộ: cộng vốn thành phần và công, nhân tỷ lệ cộng trên vốn rồi làm tròn lên. Bộ tính hiện tại ở `lib/configuration.ts`; `lib/internal/pricing.cjs` chỉ giữ bản sao gốc để đối chiếu. Công theo tổng số cành dùng `laborPerBranch`; công trọn gói dùng `laborPackage` một lần. Tự thiết kế dùng chế độ mặc định do admin đặt, mẫu dùng chế độ của mẫu. Hoa nhận số cành nguyên; chậu/đế luôn một cái; lũa và decor cho số lẻ nếu đơn vị hàng thực tế cần. Không phát sinh dòng vật tư/phủ mặt/quà tặng riêng.
+
+Migration 2 chuyển danh mục tự đặt ở bản preview về danh mục gốc một lần, lưu bản sao trước chuyển trong `catalog_migration_backups`; giữ nguyên yêu cầu và snapshot đã gửi. Sau migration, restart không ghi đè các sửa đổi của admin.
+
+Migration 3 lưu bản sao danh mục/thông số trước chuyển, đổi hoa sang đơn vị cành **ở trạng thái chờ xác nhận**, giữ nguyên số tiền cũ để admin đối chiếu; công cũ cũng cần xác nhận lại. Mẫu cũ cần rà lại số cành, không tự nhân số cây thành số cành. Các dòng `tt` được bỏ khỏi cấu hình mẫu mới và giữ trong bản lưu. Migration thêm liên kết chậu–đế và `orders.pricing_snapshot` dành riêng cho admin. Yêu cầu đã gửi giữ nguyên đơn vị, cấu hình và giá tại thời điểm gửi. Báo giá chưa gửi bị vô hiệu khi phiên bản danh mục đổi. Không cần reset/xóa database.
+
+Migration 4 thay quy trình chờ xác nhận của migration 3 bằng **lưu trực tiếp**, giữ nguyên mọi số tiền đang có. Các cờ xác nhận cũ chỉ còn để tương thích dữ liệu, không khóa báo giá. Migration sao lưu danh mục/thông số, tăng phiên bản giá, thêm chi tiết nhật ký và thời điểm hoàn tất/thanh toán thủ công; dữ liệu liên hệ mới nằm trong JSONB khách của đơn. Không sửa snapshot đơn cũ. Nhật ký trước migration giữ mô tả cũ; chi tiết trước–sau được ghi từ phiên bản này, không suy diễn lịch sử chưa từng lưu.
+
+Các thao tác ghi gồm transaction, phiên bản bảng giá, khóa chống gửi trùng và kiểm tra phiên bản khi nhân viên sửa cùng một yêu cầu. PostgreSQL production dùng pool riêng. Không trỏ vào database của landing cũ hoặc các dự án khác.
+
+## Triển khai hai domain, PostgreSQL chung
+
+Đọc [hướng dẫn gốc](../TRIEN-KHAI-HAI-DOMAIN.md) và [DEPLOY.md](DEPLOY.md). Compose **ở gốc repo** chạy hai app và một `postgres:16-alpine`, network/volume riêng theo project `hoa-lan-shop`. Chỉ app mở hai cổng loopback; PostgreSQL không publish cổng ra host. Không chạy Compose riêng trong thư mục shop.
+
+Production yêu cầu `DATABASE_URL` và mật khẩu admin khởi tạo tối thiểu 8 ký tự. Không dùng `ALLOW_LOCAL_DB=1` trên VPS; biến này chỉ dành cho việc chạy bản build bằng database tạm khi kiểm tra tại máy.
+
+## Kiểm tra
+
+```bash
+npm test
+npm run build
+node scripts/browser-check.mjs
+```
+
+Lệnh cuối cần Chrome và dùng database/máy chủ tạm riêng. Ảnh kiểm tra trong `artifacts/` được bỏ qua bởi Git. Các kiểm tra không ghi vào dữ liệu demo cũ hoặc dữ liệu đang dùng.
+
+## Phạm vi hiện tại
+
+Đây là luồng **gửi yêu cầu để cửa hàng xác nhận**, không thu tiền tự động và không cam kết giữ hàng khi khách bấm gửi. Nhân viên cập nhật giá, phí giao và ghi nhận khách đồng ý trước khi chuyển sang đã chốt. Chưa có tích hợp thông báo SMS/Zalo/email, quản lý tồn kho định lượng hoặc cổng thanh toán; yêu cầu mới xuất hiện trong admin khi tải danh sách.
+
+Ảnh minh họa không thay đổi tự động theo từng lựa chọn. Giá mẫu dựa trên cấu hình mặc định hợp lệ. Khi hết kết quả lọc, hệ thống không tự nâng ngân sách hay đổi điều kiện của khách.
+
+Migration 5 tạo bảng nội bộ và marker nhập JSON một lần. Hai app dùng chung danh mục và giá; xem hướng dẫn triển khai ở gốc repo.

@@ -1,0 +1,91 @@
+import {randomBytes} from 'node:crypto';
+import {database,type Connection} from './db';
+import {ShopError,fail,clean,amount,decimal,imageUrl} from './errors';
+import {ConfigurationError,configure,priceConfiguration} from './configuration';
+import {productIssue,publicCatalogData,recipeIssues} from './catalog';
+import {groups,decorKinds,paymentMethods,type Product,type Recipe,type Settings,type Guide,type Choice,type LaborMode,type PotBaseRule,type PublicQuote} from './types';
+import {recordAudit} from './audit';
+
+export async function internal(c?:Connection){
+ const db=c||await database();const [p,r,s,g,b]=await Promise.all([db.query<{data:Product}>("SELECT data FROM products WHERE NOT (data ? 'deletedAt') ORDER BY id"),db.query<{data:Recipe}>("SELECT data FROM recipes WHERE NOT (data ? 'deletedAt') ORDER BY id"),db.query<{data:Settings}>('SELECT data FROM settings WHERE id=1'),db.query<{data:Guide}>('SELECT data FROM guides ORDER BY id'),db.query<{pot_id:string;base_id:string;pricing:PotBaseRule['pricing']}>('SELECT pot_id,base_id,pricing FROM pot_base_rules ORDER BY pot_id')]);
+ return {products:p.rows.map(x=>x.data),recipes:r.rows.map(x=>x.data),settings:s.rows[0].data,guides:g.rows.map(x=>x.data),baseRules:b.rows.map(x=>({potId:x.pot_id,baseId:x.base_id,pricing:x.pricing}))};
+}
+export function calculate(items:unknown,products:Product[],settings:Settings,laborMode:LaborMode=settings.defaultLaborMode,rules:PotBaseRule[]=[],requirePot=false){try{return priceConfiguration(items,products,settings,rules,laborMode,requirePot);}catch(e){if(e instanceof ConfigurationError)throw new ShopError(e.message);throw e;}}
+export function validateCustomerPot(items:Choice[],products:Product[],required=false,rules:PotBaseRule[]=[]){try{return configure(items,products,rules,required);}catch(e){if(e instanceof ConfigurationError)throw new ShopError(e.message);throw e;}}
+export async function publicCatalog(){return publicCatalogData(await internal());}
+export async function adminCatalog(){
+ const d=await internal();
+ const counts=await(await database()).query<{status:string;count:string}>('SELECT status,count(*)::text AS count FROM orders GROUP BY status');
+ return {...d,overview:{ordersByStatus:Object.fromEntries(counts.rows.map(r=>[r.status,Number(r.count)]))},products:d.products.map(p=>({...p,baseRule:d.baseRules.find(r=>r.potId===p.id)||null,issue:productIssue(p,d.products,d.baseRules)})),recipes:d.recipes.map(r=>({...r,reviewed:!recipeIssues(r,d).length,issues:recipeIssues(r,d)})),review:{flowers:0,labor:false,recipes:d.recipes.filter(r=>recipeIssues(r,d).length).length}};
+}
+
+export async function createQuote(input:{items:Choice[];revision:number;recipeId?:string}){
+ return (await database()).transaction(async c=>{
+  await c.query('SELECT id FROM settings WHERE id=1 FOR SHARE');const d=await internal(c);
+  if(input.revision!==d.settings.revision)fail('Bảng giá vừa được cập nhật. Tải lại lựa chọn trước khi tính tiếp.',409);
+ const recipe=input.recipeId?d.recipes.find(r=>r.id===input.recipeId&&r.published&&!recipeIssues(r,d).length):undefined;if(input.recipeId&&!recipe)fail('Mẫu đang được cập nhật. Hãy chọn lại.',409);
+  const laborMode=recipe?.laborMode||d.settings.defaultLaborMode,result=calculate(input.items,d.products,d.settings,laborMode,d.baseRules);
+  const id=randomBytes(24).toString('hex'),expiresAt=new Date(Date.now()+d.settings.quoteMinutes*60000).toISOString();
+  const quote:PublicQuote={id,total:result.total,currency:'VND',expiresAt,revision:d.settings.revision,items:result.items};
+  await c.query('INSERT INTO quotes(id,public_data,private_data,expires_at,revision) VALUES($1,$2::jsonb,$3::jsonb,$4,$5)',[id,JSON.stringify(quote),JSON.stringify({choices:result.choices,laborMode,recipeId:recipe?.id,calculation:result.calculation}),expiresAt,d.settings.revision]);return quote;
+ });
+}
+
+export async function saveCatalog(input:Record<string,any>){return (await database()).transaction(async c=>{
+ await c.query('SELECT id FROM settings WHERE id=1 FOR UPDATE');const d=await internal(c);
+ if(input.revision!==d.settings.revision)fail('Dữ liệu vừa được sửa ở nơi khác. Tải lại trước khi lưu.',409);
+ const v=input.value;if(!v||typeof v!=='object'||Array.isArray(v))fail('Dữ liệu biên tập không hợp lệ.');const kind=input.kind;
+ if(kind==='settings'){
+  if(!['canh','goi'].includes(v.defaultLaborMode))fail('Cách tính công không hợp lệ.');
+  const next:Settings={shopName:clean(v.shopName,'Tên cửa hàng',100),tagline:clean(v.tagline??'','Lời giới thiệu',200,false),phone:clean(v.phone??'','Điện thoại',30,false),markup:decimal(v.markup,'Tỷ lệ cộng',1000),laborPerBranch:amount(v.laborPerBranch,'Công hoàn thiện mỗi cành'),laborPackage:amount(v.laborPackage,'Công trọn gói'),defaultLaborMode:v.defaultLaborMode,laborConfirmed:v.laborConfirmed===true,round:amount(v.round,'Bước làm tròn',1e7),quoteMinutes:amount(v.quoteMinutes,'Thời hạn giá',1440),revision:d.settings.revision+1};
+ if(!next.quoteMinutes)fail('Thời hạn giá phải lớn hơn 0.');
+ next.laborConfirmed=true;
+ const methods=v.paymentMethods??d.settings.paymentMethods??['discuss','bank_transfer','cash_on_delivery'];
+ if(!Array.isArray(methods)||!methods.length||methods.some(m=>typeof m!=='string'||!Object.hasOwn(paymentMethods,m)))fail('Chọn ít nhất một phương thức thanh toán hợp lệ.');
+ next.paymentMethods=[...new Set(methods)] as Settings['paymentMethods'];next.paymentInstructions=clean(v.paymentInstructions??d.settings.paymentInstructions??'','Hướng dẫn thanh toán',2000,false);
+ await c.query('UPDATE settings SET data=$1::jsonb WHERE id=1',[JSON.stringify(next)]);
+ }else if(kind==='product'){
+  const id=clean(v.id,'Mã sản phẩm',80);if(!/^[\w-]+$/.test(id)||!groups.includes(v.f))fail('Sản phẩm không hợp lệ.');
+  const old=d.products.find(p=>p.id===id);if(d.baseRules.some(r=>r.baseId===id)&&v.f!=='base')fail('Đế đang được chậu sử dụng. Hãy bỏ liên kết đế trước khi đổi nhóm.');
+  const p:Product={id,f:v.f,name:clean(v.name,'Tên sản phẩm'),price:amount(v.price,'Đơn giá vốn'),unit:v.f==='lan'?'cành':['chau','base'].includes(v.f)?'cái':clean(v.unit,'Đơn vị',30),img:imageUrl(v.img),description:clean(v.description??'','Mô tả',2000,false),color:clean(v.color??'','Màu sắc',80,false),size:clean(v.size??'','Quy cách',150,false),active:v.f!=='tt'&&v.active===true,priceConfirmed:v.priceConfirmed===true,...(old?.legacyPricing?{legacyPricing:old.legacyPricing}:{})};
+ p.priceConfirmed=true;
+ if(!old&&(await c.query('SELECT id FROM products WHERE id=$1',[id])).rows.length)fail('Mã sản phẩm đã được dùng trong lịch sử. Hãy dùng mã mới.');
+ if(p.f==='decor'){if(!Object.hasOwn(decorKinds,v.decorKind))fail('Chọn loại cây lá / decor.');p.decorKind=v.decorKind;}
+  await c.query('INSERT INTO products(id,data) VALUES($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data',[id,JSON.stringify(p)]);
+  if(p.f!=='chau')await c.query('DELETE FROM pot_base_rules WHERE pot_id=$1',[id]);
+  else if('baseRule'in v){
+   if(!v.baseRule?.baseId)await c.query('DELETE FROM pot_base_rules WHERE pot_id=$1',[id]);
+   else{const baseId=clean(v.baseRule.baseId,'Đế đi kèm',80),base=d.products.find(b=>b.id===baseId&&b.f==='base');if(!base||baseId===id)fail('Chọn một sản phẩm đế hợp lệ.');if(!['included','separate'].includes(v.baseRule.pricing))fail('Cách tính giá đế không hợp lệ.');await c.query('INSERT INTO pot_base_rules(pot_id,base_id,pricing) VALUES($1,$2,$3) ON CONFLICT(pot_id) DO UPDATE SET base_id=EXCLUDED.base_id,pricing=EXCLUDED.pricing',[id,baseId,v.baseRule.pricing]);}
+  }
+ }else if(kind==='recipe'){
+  const id=clean(v.id,'Mã mẫu',80);if(!/^[\w-]+$/.test(id)||!['canh','goi'].includes(v.laborMode)||!Array.isArray(v.items)||v.items.length>800)fail('Mẫu hoặc thành phần không hợp lệ.');
+  const seen=new Set<string>();const items:Choice[]=v.items.map((i:Choice)=>{const product=d.products.find(p=>p.id===i?.productId&&!['tt','base'].includes(p.f));if(!product||seen.has(i.productId)||typeof i.quantity!=='number'||!Number.isFinite(i.quantity)||i.quantity<=0||i.quantity>10000||(['lan','chau'].includes(product.f)&&!Number.isInteger(i.quantity)))fail('Thành phần mẫu không hợp lệ.');seen.add(i.productId);return {productId:i.productId,quantity:i.quantity};});
+  const old=d.recipes.find(r=>r.id===id);const r:Recipe={id,name:clean(v.name,'Tên mẫu'),subtitle:clean(v.subtitle??'','Quy cách',2000,false),occasion:clean(v.occasion??'','Dịp sử dụng',100,false),space:clean(v.space??'','Vị trí đặt',100,false),colors:clean(v.colors??'','Màu hoa',200,false),image:imageUrl(v.image),published:v.published===true,featured:v.featured===true,reviewed:v.reviewed===true,laborMode:v.laborMode,items,...(old?.legacyItems?{legacyItems:old.legacyItems}:{})};
+ try{calculate(r.items,d.products,d.settings,r.laborMode,d.baseRules,true);r.reviewed=true;}catch(e){r.reviewed=false;if(r.published)throw e;}
+ if(!old&&(await c.query('SELECT id FROM recipes WHERE id=$1',[id])).rows.length)fail('Mã mẫu đã được dùng trong lịch sử. Hãy dùng mã mới.');
+  await c.query('INSERT INTO recipes(id,data) VALUES($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data',[id,JSON.stringify(r)]);
+ }else fail('Loại dữ liệu không hợp lệ.');
+ if(kind!=='settings')await c.query('UPDATE settings SET data=jsonb_set(data,\'{revision}\',to_jsonb($1::integer)) WHERE id=1',[d.settings.revision+1]);
+ const next=await internal(c),before=kind==='settings'?d.settings:kind==='product'?d.products.find(p=>p.id===v.id):d.recipes.find(r=>r.id===v.id),after=kind==='settings'?next.settings:kind==='product'?next.products.find(p=>p.id===v.id):next.recipes.find(r=>r.id===v.id);
+ await recordAudit(c,{entity:kind,id:kind==='settings'?'1':v.id,name:kind==='settings'?'Thông số cửa hàng':v.name,operation:before?'update':'create',action:(before?'Chỉnh sửa ':'Thêm ')+(kind==='settings'?'thông số':kind==='product'?'sản phẩm':'mẫu chậu'),before:before?{...before,...(kind==='product'?{baseRule:d.baseRules.find(r=>r.potId===v.id)||null}:{})}:undefined,after:{...after,...(kind==='product'?{baseRule:next.baseRules.find(r=>r.potId===v.id)||null}:{})}});return {ok:true};
+});}
+
+export async function deleteCatalog(input:Record<string,any>){return(await database()).transaction(async c=>{
+ await c.query('SELECT id FROM settings WHERE id=1 FOR UPDATE');const d=await internal(c);
+ if(input.revision!==d.settings.revision)fail('Danh mục vừa thay đổi. Tải lại trước khi xóa.',409);
+ if(!['product','recipe'].includes(input.kind))fail('Chỉ xóa sản phẩm hoặc mẫu chậu.');
+ const id=clean(input.id,'Mã mục',80),kind=input.kind as 'product'|'recipe',old=kind==='product'?d.products.find(p=>p.id===id):d.recipes.find(r=>r.id===id);
+ if(!old)fail('Không tìm thấy mục cần xóa.',404);
+ if(kind==='product'){
+  if(d.baseRules.some(r=>r.baseId===id))fail('Đế đang được chậu sử dụng. Bỏ liên kết đế trước khi xóa.');
+  const used=d.recipes.filter(r=>r.items.some(i=>i.productId===id));
+  if(used.length)fail('Sản phẩm đang nằm trong mẫu: '+used.map(r=>r.name).join(', ')+'. Hãy bỏ khỏi mẫu trước, hoặc ẩn sản phẩm.');
+  const internal=(await c.query<{data:any}>("SELECT data FROM internal_documents WHERE name='templates.json'")).rows[0]?.data.items||[];
+  if(internal.some((r:any)=>r.lines.some((i:any)=>i.productId===id)))fail('Sản phẩm đang nằm trong mẫu nội bộ. Bỏ khỏi mẫu trước khi xóa, hoặc tắt nhận đặt.');
+  await c.query('DELETE FROM pot_base_rules WHERE pot_id=$1',[id]);
+ }
+ await c.query('UPDATE '+(kind==='product'?'products':'recipes')+' SET data=$2::jsonb WHERE id=$1',[id,JSON.stringify({...old,deletedAt:new Date().toISOString(),...(kind==='product'?{active:false}:{published:false})})]);
+ await c.query("UPDATE settings SET data=jsonb_set(data,'{revision}',to_jsonb($1::integer)) WHERE id=1",[d.settings.revision+1]);
+ await recordAudit(c,{entity:kind,id,name:old.name,operation:'delete',action:kind==='product'?'Xóa sản phẩm':'Xóa mẫu chậu',before:{...old,...(kind==='product'?{baseRule:d.baseRules.find(r=>r.potId===id)||null}:{})}});
+ return {ok:true};
+});}

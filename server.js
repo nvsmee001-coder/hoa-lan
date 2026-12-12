@@ -12,10 +12,12 @@ function passwordRecord(password) {
 function passwordMatches(password, record) {
   return typeof password === 'string' && password.length <= 200 && timingSafeEqual(scryptSync(password, record.salt, 64), Buffer.from(record.hash,'hex'));
 }
-async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,'data')} = {}) {
-  await fs.mkdir(dataDir, {recursive:true});
-  const read = async name => JSON.parse(await fs.readFile(path.join(dataDir,name),'utf8'));
+async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,'data'),store} = {}) {
+  const storage=store||(process.env.DATABASE_URL?await require('./postgres-store').open():null);
+  if(!storage)await fs.mkdir(dataDir, {recursive:true});
+  const read = async name => storage?storage.read(name):JSON.parse(await fs.readFile(path.join(dataDir,name),'utf8'));
   const write = async (name, value) => {
+    if(storage)return storage.write(name,value);
     const file = path.join(dataDir,name), tmp = file + '.tmp';
     await fs.writeFile(tmp, JSON.stringify(value,null,2)+'\n', {mode:0o600});
     await fs.rename(tmp,file);
@@ -34,7 +36,7 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
   const sessions = new Map();
   const contentStores={};
   function contentStore(kind){
-    if(!contentStores[kind])contentStores[kind]=require('./content-store').open(kind,dataDir).catch(()=>{
+    if(!contentStores[kind])contentStores[kind]=require('./content-store').open(kind,dataDir,storage).catch(()=>{
       delete contentStores[kind];throw Object.assign(new Error('Không đọc được '+kind+'.json. Hãy kiểm tra file nội dung trên VPS; bảng giá và báo giá vẫn dùng riêng.'),{status:503});
     });
     return contentStores[kind];
@@ -68,11 +70,12 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
     try {
       const url=new URL(req.url,'http://localhost'), route=url.pathname;
       if (route.startsWith('/api/')) {
+        if(storage)catalog=await storage.read('catalog.json');
         if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) throw error('Nguồn yêu cầu không hợp lệ.',403);
         if (req.method==='GET' && route==='/api/catalog') return json(res,200,catalog);
-        if (req.method==='GET' && route==='/api/quotes') return json(res,200,quotes);
+        if (req.method==='GET' && route==='/api/quotes') return json(res,200,storage?await storage.read('quotes.json'):quotes);
         const publicContent=/^\/api\/(guides|templates)$/.exec(route);
-        if(req.method==='GET'&&publicContent)return json(res,200,(await contentStore(publicContent[1])).get());
+        if(req.method==='GET'&&publicContent)return json(res,200,await(await contentStore(publicContent[1])).get());
         if (req.method==='GET' && route==='/api/admin/session') return json(res,200,{authenticated:authorized(req)});
         if (req.method==='POST' && route==='/api/admin/login') {
           const input=await body(req);
@@ -86,6 +89,7 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
         }
         if (req.method==='POST' && route==='/api/quotes') {
           const input=await body(req);
+          if(storage)return json(res,201,await storage.createQuote(input));
           const quote=await mutate(async()=>{
             if (input.revision !== catalog.revision) throw error('Bảng giá đã thay đổi. Bấm Cập nhật bảng giá rồi kiểm tra lại trước khi lưu.',409);
             const result=Pricing.quoteFromCatalog(input,catalog);
@@ -98,13 +102,14 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
         }
         if (route.startsWith('/api/admin/') && !authorized(req)) throw error('Hãy đăng nhập admin.',401);
         const adminContent=/^\/api\/admin\/(guides|templates)$/.exec(route);
-        if(adminContent&&req.method==='GET')return json(res,200,(await contentStore(adminContent[1])).get(true));
+        if(adminContent&&req.method==='GET')return json(res,200,await(await contentStore(adminContent[1])).get(true));
         if(adminContent&&req.method==='PUT'){
           const input=await body(req),store=await contentStore(adminContent[1]);
           return json(res,200,await mutate(()=>store.update(input,catalog)));
         }
         if(req.method==='PUT' && route==='/api/admin/catalog') {
           const input=await body(req);
+          if(storage)return json(res,200,await storage.updateCatalog(input));
           const result=await mutate(async()=>{
             if(input.revision!==catalog.revision)throw error('Danh mục đã được cập nhật ở cửa sổ khác. Tải lại dữ liệu trước khi sửa tiếp.',409);
             const next={...Pricing.validateCatalog(input),revision:catalog.revision+1,updatedAt:Date.now()};
@@ -124,6 +129,7 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
         }
         if(req.method==='DELETE' && /^\/api\/admin\/quotes\/[a-f0-9]{20}$/.test(route)) {
           const id=route.split('/').pop();
+          if(storage){await storage.deleteQuote(id);return json(res,200,{ok:true});}
           await mutate(async()=>{const next=quotes.filter(q=>q.id!==id);await write('quotes.json',next);quotes=next;});
           return json(res,200,{ok:true});
         }
@@ -138,9 +144,10 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
     } catch(e) {
       const status=e.status || (e.code || e.name==='TypeError'?500:400);
       if(status===500)console.error(e);
-      json(res,status,{error:status===500?'Không đọc/ghi được dữ liệu trên VPS. Hãy kiểm tra quyền thư mục data.':e.message});
+      json(res,status,{error:status===500?(storage?'Không đọc/ghi được PostgreSQL chung. Kiểm tra kết nối database.':'Không đọc/ghi được dữ liệu trên VPS. Hãy kiểm tra quyền thư mục data.'):e.message});
     }
   });
+  if(storage)server.once('close',()=>storage.close().catch(console.error));
   return server;
 }
 if(require.main===module)createApp().then(server=>{

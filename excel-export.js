@@ -1,29 +1,29 @@
 /* ExcelJS chỉ được tải khi người dùng xuất Excel. */
 window.exportLanQuotes = async function(list, fname, toast) {
  const calc=LanPricing.calculate, norm=x=>x;
- const F=[{k:'lan',n:'Hoa lan'},{k:'cong',n:'Công cắm'},{k:'chau',n:'Chậu'},{k:'tt',n:'Trang trí'},{k:'go',n:'Gỗ lũa'}];
+ const F=[{k:'lan',n:'Hoa lan'},{k:'cong',n:'Công cắm'},{k:'chau',n:'Chậu'},{k:'tt',n:'Trang trí'},{k:'go',n:'Gỗ lũa'},{k:'decor',n:'Cây lá phụ / decor'},{k:'base',n:'Đế chậu'}];
  const pad=n=>String(n).padStart(2,'0');
  const fmtD=t=>{const d=new Date(t);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
  async function loadXL(){if(window.ExcelJS)return;await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='exceljs.min.js';s.onload=resolve;s.onerror=()=>{s.remove();reject(new Error('load'))};document.head.appendChild(s)});if(!window.ExcelJS)throw new Error('load')}
  async function saveFile(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 const GRN='FF1F4D3A',fill=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}}),YEL=fill('FFFFF3C4'),thin={style:'thin',color:{argb:'FFCCD3CC'}};
 function writeQuote(ws,qq){
- const c=calc(qq),q2=norm(qq);
+ const c=calc(qq),q2=norm(qq),laborUnit=(qq.lines.lan||[]).every(l=>l.unit==='cành')?'cành':'cây';
  ws.columns=[6,12,38,8,11,15,17,10].map(w=>({width:w}));
  ws.mergeCells('A1:H1');const t=ws.getCell('A1');t.value='BÁO GIÁ CHẬU HOA LAN';t.font={bold:true,size:16,color:{argb:GRN}};
  const info=[['Mã báo giá',q2.code||''],['Ngày lập',fmtD(q2.ts||Date.now())],['Khách hàng',q2.customer||'Khách lẻ'],['Tên mẫu',q2.name||''],['Ghi chú',q2.note||'']];
  info.forEach(([k,v],i)=>{const r=2+i;ws.getCell(`A${r}`).value=k;ws.getCell(`A${r}`).font={color:{argb:'FF5A685F'}};ws.mergeCells(`C${r}:H${r}`);ws.getCell(`C${r}`).value=v});
  const H=8;ws.getRow(H).values=['STT','Yếu tố','Hạng mục','ĐVT','Số lượng','Đơn giá (đ)','Thành tiền (đ)','Tỷ trọng'];
  for(let i=1;i<=8;i++){const cl=ws.getRow(H).getCell(i);cl.font={bold:true,color:{argb:'FFFFFFFF'}};cl.fill=fill(GRN);cl.alignment={horizontal:'center',vertical:'middle',wrapText:true}}
- let r=H+1,lanQ='0';const subR={};const ROM=['I','II','III','IV','V'];
+ let r=H+1,lanQ='0';const subR={};const ROM=['I','II','III','IV','V','VI','VII'];
  F.forEach((f,fi)=>{
   const hr=ws.getRow(r);hr.getCell(1).value=ROM[fi];hr.getCell(2).value=f.n.toUpperCase();ws.mergeCells(r,2,r,8);for(let i=1;i<=8;i++){hr.getCell(i).fill=fill('FFEAF3EC');hr.getCell(i).font={bold:true,color:{argb:GRN}}}r++;
   const first=r;
   if(f.k==='cong'){const cg=q2.cong,row=ws.getRow(r),goi=cg.mode==='goi';
-   row.getCell(1).value=1;row.getCell(2).value=f.n;row.getCell(3).value=goi?'Công cắm trọn gói':(cg.auto?'Công cắm theo số cây lan (tự lấy = tổng số cây lan)':'Công cắm theo số cây');row.getCell(4).value=goi?'gói':'cây';
+   row.getCell(1).value=1;row.getCell(2).value=f.n;row.getCell(3).value=goi?'Công cắm trọn gói':(cg.auto?'Công cắm theo số cành lan (tự lấy = tổng số cành lan)':'Công cắm theo số cành');row.getCell(4).value=goi?'gói':laborUnit;
    const e=row.getCell(5);if(goi)e.value=1;else if(cg.auto)e.value={formula:lanQ,result:c.lanQty};else{e.value=+cg.qty||0;e.fill=YEL}
    row.getCell(6).value=+cg.price||0;row.getCell(6).fill=YEL;row.getCell(7).value={formula:`E${r}*F${r}`,result:c.sub.cong};r++}
-  else{const lsx=q2.lines[f.k];
+  else{const lsx=q2.lines[f.k]||[];
    if(!lsx.length){const row=ws.getRow(r);row.getCell(3).value='(không có)';row.getCell(5).value=0;row.getCell(6).value=0;row.getCell(5).fill=YEL;row.getCell(6).fill=YEL;row.getCell(7).value={formula:`E${r}*F${r}`,result:0};r++}
    lsx.forEach((l,i)=>{const row=ws.getRow(r);row.getCell(1).value=i+1;row.getCell(2).value=f.n;row.getCell(3).value=l.name||'(chưa đặt tên)';row.getCell(4).value=l.unit||'';
     row.getCell(5).value=+l.qty||0;row.getCell(5).fill=YEL;row.getCell(6).value=+l.price||0;row.getCell(6).fill=YEL;row.getCell(7).value={formula:`E${r}*F${r}`,result:(+l.qty||0)*(+l.price||0)};r++})}

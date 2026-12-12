@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.local/
+.env*
+!.env.example
+!.env.compose.example
+artifacts/
+*.log
+*.tsbuildinfo
+next-env.d.ts

@@ -11,6 +11,8 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function main(){
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lan-browser-'));
   const dataDir=path.join(temp,'data'),profile=path.join(temp,'chrome');
+  const shared=process.env.SHARED_DATABASE_SMOKE==='1';
+  if(shared){const catalog=structuredClone(require('../catalog.seed.json'));catalog.sharedDatabase=true;catalog.products.forEach(p=>{if(p.f==='lan')p.unit='cành';if(p.f==='tt')p.active=false;});catalog.products[0].price=100000;catalog.products.push({id:'base-test',f:'base',name:'Đế thử',unit:'cái',price:50000,img:'',active:true},{id:'decor-test',f:'decor',name:'Trúc thử',unit:'cây',price:40000,img:'',active:true});catalog.baseRules=[{potId:'s6',baseId:'base-test',pricing:'included'}];await fs.mkdir(dataDir);await fs.writeFile(path.join(dataDir,'catalog.json'),JSON.stringify(catalog));}
   const server=await createApp({dataDir});server.listen(0,'127.0.0.1');await once(server,'listening');
   const base='http://127.0.0.1:'+server.address().port;
   const executable=process.env.CHROME_PATH||(process.platform==='win32'?'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe':'google-chrome');
@@ -37,6 +39,15 @@ async function main(){
     await wait("document.querySelector('#appNav') && !document.querySelector('#appNav').hidden");
     assert.equal(await evaluate("!!document.querySelector('script[src=\"resources.js\"]')"),false,'Nội dung không tải cùng bộ tính ban đầu');
     await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+    if(shared){
+      await click('[data-pick="lan"]');await click('[data-add="s1"]');await click('[data-add="s1"]');await click('#mDone');
+      await click('[data-pick="chau"]');await click('[data-add="s6"]');await click('#mDone');
+      assert.equal(await evaluate("document.querySelectorAll('#lines-base .ln').length"),1);assert.equal(await evaluate("document.querySelector('#lines-base input').disabled"),true);assert.equal(await evaluate("document.querySelector('#mSell').textContent"),'670.000 đ');
+      await click('[data-pick="decor"]');await click('[data-add="decor-test"]');await click('#mDone');assert.equal(await evaluate("document.querySelector('#mSell').textContent"),'720.000 đ');
+      await click('[data-pick="chau"]');await click('[data-add="s7"]');await click('#mDone');assert.equal(await evaluate("document.querySelectorAll('#lines-chau .ln').length"),1);assert.equal(await evaluate("document.querySelectorAll('#lines-base .ln').length"),0);assert.equal(await evaluate("document.querySelector('#mSell').textContent"),'980.000 đ');
+      await click('[data-pick="chau"]');await click('[data-add="s6"]');await click('#mDone');await click('#save');await wait("document.querySelectorAll('.hi').length===1");assert.equal(await evaluate("document.querySelector('.hi .sell').textContent"),'720.000');assert.deepEqual(errors,[]);
+      console.log(JSON.stringify({sharedCatalogUi:'PASS',automaticBase:'PASS',singlePot:'PASS',switchPotRemovesBase:'PASS',decorAndBranchPricing:'PASS',savedAmountMatchesPreview:'PASS'}));await call('Browser.close').catch(()=>{});return;
+    }
     await click('[data-pick="lan"]');await click('[data-add="s1"]');await click('[data-add="s1"]');await click('#mDone');
     assert.equal(await evaluate("document.querySelector('#mSell').textContent"),'600.000 đ');
     await click('#save');await wait("document.querySelectorAll('.hi').length===1");
