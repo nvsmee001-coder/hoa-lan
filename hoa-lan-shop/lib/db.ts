@@ -41,7 +41,7 @@ async function open():Promise<Database>{
    if(process.env.DATABASE_URL)await c.query('SELECT pg_advisory_xact_lock(70941021)');
    for(const statement of schema.split(';').map(s=>s.trim()).filter(Boolean))await c.query(statement);
    const done=await c.query('SELECT version FROM migrations WHERE version=1');if(!done.rows.length){
-   const initial=process.env.ADMIN_INITIAL_PASSWORD||(process.env.NODE_ENV==='production'? '':'1111');if(initial.length<(process.env.NODE_ENV==='production'?8:4))throw new Error('Cần ADMIN_INITIAL_PASSWORD tối thiểu 8 ký tự ở lần chạy production đầu tiên.');
+   const initial=process.env.ADMIN_INITIAL_PASSWORD||(process.env.NODE_ENV==='production'? '':'1111');if(initial.length<4||initial.length>200)throw new Error('Cần ADMIN_INITIAL_PASSWORD từ 4 đến 200 ký tự ở lần khởi tạo đầu tiên.');
    for(const [table,rows] of [['products',products],['recipes',recipes],['guides',guides]] as const)for(const row of rows)await c.query(`INSERT INTO ${table}(id,data) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING`,[row.id,JSON.stringify(row)]);
    await c.query('INSERT INTO settings(id,data) VALUES(1,$1::jsonb) ON CONFLICT DO NOTHING',[JSON.stringify(settings)]);
    await c.query('INSERT INTO admins(id,password_hash) VALUES(1,$1) ON CONFLICT DO NOTHING',[passwordHash(initial)]);

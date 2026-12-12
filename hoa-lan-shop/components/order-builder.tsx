@@ -166,4 +166,3 @@ export default function Storefront({initial}:{initial:Catalog}){
   {view==='builder'&&<div className="builder-mobile-bar"><button className="mobile-price" onClick={()=>document.querySelector('#your-selection')?.scrollIntoView({behavior:'smooth',block:'start'})}><small>Xem lựa chọn ({items.length})<ChevronDown size={12}/></small><strong>{totalText}</strong></button><button className="button primary" disabled={!quote||quoting||!pickedPot} onClick={checkout}>Gửi yêu cầu</button></div>}
  </div>;
 }
-

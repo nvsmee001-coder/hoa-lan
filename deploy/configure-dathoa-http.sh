@@ -7,6 +7,13 @@ curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3202/api/catalo
 sudo -v
 task_config="$(sudo nginx -T 2>&1)"
 if printf '%s\n' "$task_config" | grep -Eq '(^|[[:space:]])dathoa\.smee\.vn([[:space:];]|$)'; then
+  if sudo grep -Eq 'server_name[^;]*dathoa\.smee\.vn' /etc/nginx/sites-enabled/default; then
+    task_node="$(command -v node)"
+    sudo "$task_node" "$task_root/scripts/repair-dathoa-proxy.js"
+    curl --fail --silent --show-error --max-time 10 --resolve 'dathoa.smee.vn:443:127.0.0.1' https://dathoa.smee.vn/api/catalog -o /dev/null
+    echo 'HTTPS dathoa đã proxy sang app. Giữ nguyên chứng chỉ hiện có; không cần chạy lại Certbot.'
+    exit 0
+  fi
   echo 'Đã có cấu hình dathoa.smee.vn. Đối chiếu vhost hiện tại, không tạo bản trùng.' >&2; exit 1
 fi
 if sudo test -e "$task_available" || sudo test -L "$task_available" || sudo test -e "$task_enabled" || sudo test -L "$task_enabled"; then

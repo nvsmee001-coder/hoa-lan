@@ -7,6 +7,7 @@ if [[ ! -f .env ]]; then echo 'Tạo .env theo .env.compose.example trước.' >
 sudo -v
 sudo docker compose config --quiet
 sudo docker compose config --format json | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const d=JSON.parse(s);if([d.services.database.environment.POSTGRES_PASSWORD,d.services.app.environment.ADMIN_INITIAL_PASSWORD].some(v=>!v||v.startsWith("CHANGE_ME"))){console.error("Hãy điền mật khẩu thật vào .env trước.");process.exit(1);}});'
+sudo docker compose config --format json | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const p=JSON.parse(s).services.app.environment.ADMIN_INITIAL_PASSWORD;if(typeof p!=="string"||p.length<4||p.length>200){console.error("ADMIN_INITIAL_PASSWORD cần từ 4 đến 200 ký tự; có thể dùng 1111.");process.exit(1);}});'
 sudo docker compose build app internal
 sudo docker compose up -d database app
 curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 --max-time 10 http://127.0.0.1:3202/api/catalog -o /dev/null

@@ -55,7 +55,7 @@ nano .env
 Điền:
 
 - `DB_PASSWORD`: chuỗi hex vừa tạo, không để placeholder.
-- `ADMIN_INITIAL_PASSWORD`: mật khẩu admin **shop** lần đầu, ít nhất 8 ký tự. Không dùng giá trị có `$`, `#`, dấu cách hoặc dấu nháy nếu chưa hiểu cách quote của dotenv.
+- `ADMIN_INITIAL_PASSWORD`: mật khẩu admin **shop** lần đầu, ít nhất 4 ký tự. Không dùng giá trị có `$`, `#`, dấu cách hoặc dấu nháy nếu chưa hiểu cách quote của dotenv.
 - `APP_UID`/`APP_GID`: đúng kết quả `id -u`/`id -g` của admin1, để container nội bộ đọc được JSON cũ mode 600 mà không đổi quyền file.
 - `LEGACY_DATA_DIR=/home/admin1/.local/share/hoa-lan`: đúng bộ JSON đang vận hành. Không trỏ nhầm `data/` seed trong repo.
 - `INTERNAL_PORT=3102`, `SHOP_PORT=3202`: giữ các cổng đã kiểm tra. Nếu cổng mới đã có dịch vụ khác dùng, đối chiếu trước, không dừng nhầm project.
@@ -113,6 +113,18 @@ curl -I https://dathoa.smee.vn/
 ```
 
 Script chỉ tạo `/etc/nginx/sites-available/dathoa-app` và symlink tương ứng nếu chưa có vhost/file trùng; kiểm tra `nginx -t` rồi mới reload. Không sửa `hoalan-app` hoặc default vhost của dự án khác. Nếu VPS dùng panel để quản lý TLS, dùng quy trình TLS của panel thay cho lệnh Certbot, vẫn giữ proxy `127.0.0.1:3202`.
+
+Nếu Certbot đã gắn `dathoa` vào file `default` và trang đang hiện Welcome to nginx, script sẽ sao lưu file vào `/var/backups/hoa-lan-nginx/` rồi chỉ sửa `location /` trong TLS server dành riêng cho `dathoa`. Default/các domain khác và chứng chỉ/redirect được giữ nguyên; kiểm tra cấu hình trước khi reload, phục hồi file cũ nếu lỗi. Trường hợp này **không cần chạy lại Certbot**.
+
+Khi phục hồi lần triển khai bị lỗi mật khẩu/nginx, dùng chuỗi có `&&` để dừng ngay ở bước lỗi:
+
+```bash
+git pull --ff-only origin main &&
+bash deploy/start-common-stack.sh &&
+bash deploy/configure-dathoa-http.sh
+```
+
+Mật khẩu shop khởi tạo cho phép `1111` (4–200 ký tự), không còn chốt 8 ký tự. Không xóa volume hoặc nhập lại JSON để chữa lỗi khởi tạo. Sửa biến khởi tạo không đổi mật khẩu của tài khoản đã tồn tại.
 
 Giữ `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto` như template. Không cache API, admin hoặc trang tra cứu. HTTPS phải cấu hình ở origin; chỉ có DNS Cloudflare không tự chọn được app trên VPS. Không đổi DNS `hoalan` sang dịch vụ khác để chữa lỗi tiến trình Node.
 

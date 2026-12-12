@@ -71,6 +71,13 @@ test('Migration 3 không chia giá/cây, không tự đổi số cành của m�
  await save('settings',{...d.settings,laborConfirmed:true});await save('product',{...flower,price:120000,priceConfirmed:true});await closeDatabase();d=await shop.internal();assert.equal(d.products.find(p=>p.id==='s1')!.price,120000);assert.equal(d.products.find(p=>p.id==='s1')!.priceConfirmed,true);assert.equal(d.settings.laborConfirmed,true);assert.deepEqual((await shop.publicOrder('a'.repeat(64)))!.quote,legacySnapshot);
 });
 
+test('Production khởi tạo bằng 1111 và đổi mật khẩu 4 ký tự không làm mất dữ liệu',async t=>{
+ await temporary(t);const previous={NODE_ENV:process.env.NODE_ENV,ALLOW_LOCAL_DB:process.env.ALLOW_LOCAL_DB};
+ Object.assign(process.env,{NODE_ENV:'production',ALLOW_LOCAL_DB:'1',ADMIN_INITIAL_PASSWORD:'1111'});
+ try{const token=await shop.login('1111');assert.ok(await shop.authenticated(token));await shop.changePassword('1111','2222',token);await closeDatabase();assert.ok(await shop.login('2222'));assert.equal((await shop.internal()).products.length,17);}
+ finally{await closeDatabase();for(const [key,value]of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value;}
+});
+
 test('Lưu trực tiếp, liên hệ/thanh toán, hoàn tất đơn và lịch sử trước–sau giữ được sau khi xóa',async t=>{
  await temporary(t);
  let d=await shop.internal();

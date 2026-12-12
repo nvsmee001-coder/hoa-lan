@@ -22,6 +22,6 @@ sudo certbot --nginx -d dathoa.smee.vn --redirect
 
 Nginx chỉ cấu hình lần đầu khi chưa có vhost `dathoa`. Cập nhật bình thường chỉ backup, `git pull` và chạy `start-common-stack.sh`. Giữ nguyên vhost/chứng chỉ `hoalan-app` đang proxy cổng 3102; không sửa `landalat` hoặc project khác.
 
-Kiểm tra hai API/domain, đồng bộ giá hai chiều, mật khẩu/báo giá cũ và nhật ký trước khi xác nhận hoàn tất. Mật khẩu admin shop khởi tạo từ `.env` (ít nhất 8 ký tự); mật khẩu nội bộ nhập nguyên từ JSON cũ. Không cần SMTP hoặc cổng thanh toán.
+Kiểm tra hai API/domain, đồng bộ giá hai chiều, mật khẩu/báo giá cũ và nhật ký trước khi xác nhận hoàn tất. Mật khẩu admin shop khởi tạo từ `.env` (ít nhất 4 ký tự); mật khẩu nội bộ nhập nguyên từ JSON cũ. Không cần SMTP hoặc cổng thanh toán.
 
 Sau chuyển đổi, backup **PostgreSQL chung** bằng `pg_dump`, giữ `.env` và volume. Không dùng `down -v` hoặc reset database để sửa cấu hình. Chi tiết kiểm tra/rollback ở hướng dẫn gốc. Quản trị: [ADMIN.md](ADMIN.md).
