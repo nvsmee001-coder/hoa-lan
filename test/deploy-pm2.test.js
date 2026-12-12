@@ -10,7 +10,7 @@ const {createRequire} = require('node:module');
 const {productionConfig, inspectProcesses} = require('../scripts/production-config');
 
 // Exercise the installer with a simulated surveyed VPS. No system commands are run.
-async function scenario(t, {collision = false} = {}) {
+async function scenario(t, {collision = false, startupMissing = false, unitListError = false} = {}) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hoa-lan-deploy-'));
   t.after(() => fs.rmSync(folder, {recursive: true, force: true}));
   const data = path.join(folder, 'legacy');
@@ -27,6 +27,7 @@ async function scenario(t, {collision = false} = {}) {
   if (collision) processes.push({name: 'hoa-lan-internal', pm_id: 2, pid: 88, pm2_env: {namespace: 'another-project'}});
   const commands = [];
   let oldInternal = true, oldShop = true, published = false, imported = false, saved = false;
+  let startupCreated = !startupMissing;
   const container = service => ({Config: {Labels: {'com.docker.compose.project': 'hoa-lan-shop', 'com.docker.compose.service': service},
     Env: ['POSTGRES_DB=hoa_lan_shop', 'POSTGRES_USER=hoa_lan_shop', 'POSTGRES_PASSWORD=existing-db-password']},
     Mounts: [{Name: 'hoa-lan-shop_shop_pgdata', Destination: '/var/lib/postgresql/data'}],
@@ -36,12 +37,17 @@ async function scenario(t, {collision = false} = {}) {
   function exec(file, args, options) {
     const c = [file, ...args].join(' '); commands.push(c);
     if (file === 'systemctl') {
-      if (args[0] === 'list-unit-files') return 'pm2-admin1.service enabled enabled';
+      if (args[0] === 'list-unit-files') {
+        if (unitListError) throw Object.assign(new Error('do not print the complete command'), {status: 1, stderr: 'Failed to connect to bus: Permission denied existing-db-password 1111 postgresql://user:secret@host/db'});
+        if (args[1] === 'pm2-admin1.service' && !startupCreated) throw Object.assign(new Error('Unit file pm2-admin1.service does not exist.'), {status: 1});
+        return (startupCreated ? 'pm2-admin1.service enabled enabled\n' : '') + 'pm2-admin2.service enabled enabled\npm2-kiensmee.service enabled enabled';
+      }
       if (c.includes('LoadState')) return 'loaded';
-      if (c.includes('--property=User')) return 'admin1';
+      if (c.includes('--property=User')) return args[1] === 'pm2-admin2.service' ? 'admin2' : args[1] === 'pm2-kiensmee.service' ? 'kiensmee' : 'admin1';
       if (c.includes('ExecStart')) return '/usr/bin/pm2 resurrect';
       if (c.includes('Environment')) return `PM2_HOME=${path.join(folder, '.pm2')}`;
     }
+    if (file === 'sudo' && c.includes('pm2 startup')) startupCreated = true;
     if (c.includes('docker ps')) return 'hoa-lan-shop-database-1\nhoa-lan-shop-app-1\nforeign-database';
     if (c.includes('docker inspect')) return JSON.stringify([container(args.at(-1).includes('database') ? 'database' : 'app')]);
     if (c.includes('to_regclass')) return 't';
@@ -115,5 +121,26 @@ test('An existing PM2 name belonging to another project aborts before dependency
   const s = await scenario(t, {collision: true});
   await assert.rejects(s.run(), /cấu hình khác/);
   assert.ok(!s.saved);
+  assert.ok(!s.commands.some(c => /npm|docker stop| up -d|pm2 stop|startOrRestart/.test(c)));
+});
+
+test('VPS with only admin2/kiensmee startup units can create admin1 startup without querying a missing exact unit or modifying theirs', async t => {
+  const s = await scenario(t, {startupMissing: true}); await s.run();
+  assert.ok(s.saved);
+  assert.ok(!s.commands.some(c => c.startsWith('systemctl list-unit-files pm2-admin1.service')));
+  assert.equal(s.commands.filter(c => c.includes('pm2 startup')).length, 1);
+  assert.ok(s.commands.find(c => c.includes('pm2 startup')).includes('-u admin1'));
+  assert.ok(s.commands.some(c => c === 'sudo systemctl enable pm2-admin1.service'));
+  assert.ok(!s.commands.some(c => /sudo systemctl.*pm2-(admin2|kiensmee)/.test(c)));
+});
+
+test('A real systemctl listing error stays fatal and reports useful stderr without credentials', async t => {
+  const s = await scenario(t, {unitListError: true});
+  await assert.rejects(s.run(), error => {
+    assert.match(error.message, /systemctl list-unit-files pm2\*\.service/);
+    assert.match(error.message, /Permission denied/);
+    for (const secret of ['existing-db-password', '1111', 'user:secret']) assert.ok(!error.message.includes(secret));
+    return true;
+  });
   assert.ok(!s.commands.some(c => /npm|docker stop| up -d|pm2 stop|startOrRestart/.test(c)));
 });

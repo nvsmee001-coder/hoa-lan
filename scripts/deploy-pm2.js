@@ -8,7 +8,9 @@ const {execFileSync, spawn} = require('node:child_process');
 const {productionConfig, inspectProcesses} = require('./production-config');
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+let appsMayBeStopped = false;
 async function main() {
+  appsMayBeStopped = false;
   if (process.platform !== 'linux' || os.userInfo().username !== 'admin1' || process.getuid() === 0) {
     throw new Error('Chạy deploy/start-pm2.sh bằng admin1 trên VPS Linux, không dùng sudo pm2.');
   }
@@ -28,7 +30,16 @@ async function main() {
   function run(file, args, options = {}) {
     try {return (execFileSync(file, args, {cwd: cfg.root, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe'], ...options}) || '').trim();}
-    catch {throw new Error(`Lệnh ${path.basename(file)} ${args[0] || ''} thất bại. Kiểm tra đúng log hoa-lan; không đổi mật khẩu hoặc xóa volume.`);}
+    catch (error) {
+      // stderr is useful for infrastructure failures; never print execFile's message
+      // (it includes the complete command), connection strings or passwords.
+      let detail = String(error.stderr || '').trim().replace(/postgres(?:ql)?:\/\/[^\s"']+/gi, '[DATABASE_URL]');
+      for (const secret of [cfg.values.DB_PASSWORD, cfg.values.ADMIN_INITIAL_PASSWORD]) {
+        if (secret) detail = detail.split(secret).join('[đã ẩn]');
+      }
+      const command = path.basename(file) === 'systemctl' ? `systemctl ${args.join(' ')}` : `${path.basename(file)} ${args[0] || ''}`;
+      throw new Error(`Lệnh ${command} thất bại (mã ${error.status ?? error.code ?? error.signal ?? 'không rõ'}).${detail ? '\n' + detail.slice(0, 1200) : ''}`);
+    }
   }
   // sudo normally clears these variables. Preserve this explicit list, never the whole environment.
   const composeArgs = [`--preserve-env=${composeKeys.join(',')}`, 'docker', 'compose', '--project-name', 'hoa-lan-shop', '--file', path.join(cfg.root, 'compose.yaml')];
@@ -43,13 +54,16 @@ async function main() {
     .some(p => p.HostIp === '127.0.0.1' && p.HostPort === String(port));
   const ownedContainer = (container, service) => container.Config?.Labels?.['com.docker.compose.project'] === 'hoa-lan-shop'
     && container.Config?.Labels?.['com.docker.compose.service'] === service;
-  const startupUnits = run('systemctl', ['list-unit-files', 'pm2*.service', '--no-legend', '--no-pager'])
+  // Query a pattern and check names locally. Querying a missing exact unit may
+  // exit nonzero even though listing the pattern succeeds on this VPS.
+  const listStartupUnits = () => run('systemctl', ['list-unit-files', 'pm2*.service', '--no-legend', '--no-pager'])
     .split('\n').filter(Boolean).map(line => line.trim().split(/\s+/)[0]);
+  const startupUnits = listStartupUnits();
   const userUnits = startupUnits.filter(unit => run('systemctl', ['show', unit, '--property=User', '--value']) === 'admin1');
   if (userUnits.length > 1) throw new Error('Có nhiều startup unit PM2 cho admin1. Chưa thay đổi dịch vụ; cần đối chiếu.');
   const startup = userUnits[0] || 'pm2-admin1.service';
   function inspectStartup() {
-    if (!run('systemctl', ['list-unit-files', startup, '--no-legend', '--no-pager']).split('\n').some(line => line.trim().split(/\s+/)[0] === startup)) return false;
+    if (!listStartupUnits().includes(startup)) return false;
     if (run('systemctl', ['show', startup, '--property=LoadState', '--value']) === 'not-found') return false;
     const user = run('systemctl', ['show', startup, '--property=User', '--value']);
     const command = run('systemctl', ['show', startup, '--property=ExecStart', '--value']);
@@ -141,7 +155,7 @@ async function main() {
   finally {fs.closeSync(dumpFd);}
   // Updating a running Next server while npm ci/build replaces its files is unsafe.
   // First deployment keeps the Docker app and old nohup app alive during the build.
-  for (const p of before.own) pm('stop', String(p.pm_id));
+  for (const p of before.own) {appsMayBeStopped = true; pm('stop', String(p.pm_id));}
   console.log('Cài dependency và build shop. Các ứng dụng PM2 khác vẫn giữ nguyên.');
   run('npm', ['ci', '--no-audit', '--no-fund'], {stdio: 'inherit'});
   run('npm', ['ci', '--include=dev', '--no-audit', '--no-fund'], {cwd: cfg.apps[1].cwd, stdio: 'inherit'});
@@ -151,6 +165,7 @@ async function main() {
   delete buildEnv.ALLOW_LOCAL_DB;
   run('npm', ['run', 'build'], {cwd: cfg.apps[1].cwd, env: buildEnv, stdio: 'inherit'});
   console.log('Build xong. Chuyển riêng hai ứng dụng hoa-lan sang PM2.');
+  appsMayBeStopped = true;
   for (const c of legacyContainers) docker('stop', c.name);
   if (!before.own.some(p => p.name === 'hoa-lan-internal')) run('bash', ['deploy/stop-legacy-internal.sh']);
   if (listening(3102) || listening(3202)) throw new Error('Cổng app chưa trống sau khi dừng đúng tiến trình. Không kill thêm tiến trình.');
@@ -205,6 +220,8 @@ module.exports = {main};
 if (require.main === module) main().catch(error => {
   // Do not print execFile errors, command environments or database URLs.
   console.error(`Triển khai dừng: ${error.message}`);
-  console.error('Giữ volume, DB_PASSWORD và backup. Hai app có thể đang tạm dừng; xem đúng log hoa-lan, sửa lỗi rồi chạy lại bộ cài.');
+  console.error(appsMayBeStopped
+    ? 'Giữ volume, DB_PASSWORD và backup. Hai app có thể đang tạm dừng; sửa lỗi rồi chạy lại bộ cài.'
+    : 'Dừng ở bước kiểm tra/cài dependency: chưa dừng app hoặc sửa database/Nginx. Sửa lỗi rồi chạy lại bộ cài.');
   process.exitCode = 1;
 });
