@@ -24,6 +24,6 @@ async function unifyAdminData(c){
  return true;
 }
 function staffTemplate(r,origin,products){
- return {id:r.id,name:r.name,description:r.subtitle||'',occasion:r.occasion||'',colors:colorLabel(recipeFlowerColors(r,products).ids),img:r.image?.startsWith('/images/')?origin+r.image:r.image||'',status:(r.staffPublished??r.published)?'published':'draft',updatedAt:0,verified:!!r.internalDetails?.verified,steps:r.internalDetails?.steps||'',notes:r.internalDetails?.notes||'',laborMode:r.laborMode,lines:r.items.map(i=>({productId:i.productId,qty:i.quantity,required:!r.internalDetails?.optionalProductIds?.includes(i.productId)}))};
+ return {id:r.id,name:r.name,description:r.subtitle||'',occasion:r.occasion||'',colors:colorLabel(recipeFlowerColors(r,products).ids),img:r.image?.startsWith('/')?origin+r.image:r.image||'',status:(r.staffPublished??r.published)?'published':'draft',updatedAt:0,verified:!!r.internalDetails?.verified,steps:r.internalDetails?.steps||'',notes:r.internalDetails?.notes||'',laborMode:r.laborMode,lines:r.items.map(i=>({productId:i.productId,qty:i.quantity,required:!r.internalDetails?.optionalProductIds?.includes(i.productId)}))};
 }
 module.exports={unifyAdminData,staffTemplate};

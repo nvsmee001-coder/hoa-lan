@@ -5,6 +5,7 @@ import {customerData} from './customer';
 import {internal,calculate} from './shop-catalog';
 import {recordAudit} from './audit';
 import {validateBrief,safeBrief} from './request-brief';
+import {recipeVisual} from './visual-snapshot';
 import {attachCustomerImages} from './customer-media';
 import type {Choice} from './types';
 
@@ -24,7 +25,7 @@ export async function createConsultation(input:Record<string,unknown>){
   // Component prices are indicative only. Never apply a bundle discount or invent a zero total for a consultation.
   const preview=selected.length?calculate(selected,d.products,d.settings,d.settings.defaultLaborMode,d.baseRules):null;
   const id=randomBytes(16).toString('hex'),token=randomBytes(32).toString('hex'),code='HL-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'-'+id.slice(0,6).toUpperCase();
-  const snapshot={id,currency:'VND',total:null,revision:d.settings.revision,items:preview?.items||[]};
+  const snapshot={id,currency:'VND',total:null,revision:d.settings.revision,items:preview?.items||[],...(brief.sourceId?{recipe:recipeVisual(d.recipes.find(r=>r.id===brief.sourceId),selected,d.products)}:{})};
   const storedBrief=safeBrief(brief);
   await c.query("INSERT INTO orders(id,code,access_token,idempotency_key,request_hash,customer,snapshot,pricing_snapshot,request_kind,brief) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb,'consultation',$9::jsonb)",[id,code,token,key,fingerprint,JSON.stringify(customer),JSON.stringify(snapshot),JSON.stringify({selectedChoices:preview?.choices||[],componentEstimate:preview?.calculation||null}),JSON.stringify(storedBrief)]);
   await attachCustomerImages(c,brief.photos,id);

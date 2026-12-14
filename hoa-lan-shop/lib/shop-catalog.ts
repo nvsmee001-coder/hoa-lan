@@ -8,6 +8,8 @@ import {recordAudit} from './audit';
 import {priceRecipe} from './recipe-pricing';
 import {customerGroups,type RecipeCustomization} from './types';
 import {productFlowerColors,normalizeFlowerColors} from './colors';
+import {referenceCatalogImage} from './catalog-media';
+import {recipeVisual} from './visual-snapshot';
 import {validPhone} from './contact-validation';
 
 export async function internal(c?:Connection){
@@ -34,7 +36,7 @@ export async function createQuote(input:{items:Choice[];revision:number;recipeId
   if(input.revision!==d.settings.revision)fail('Bảng giá vừa được cập nhật. Tải lại lựa chọn trước khi tính tiếp.',409);
   const result=calculateForRecipe(input.items,input.recipeId,d),recipe=input.recipeId?d.recipes.find(r=>r.id===input.recipeId):undefined,laborMode=recipe?.laborMode||d.settings.defaultLaborMode;
   const id=randomBytes(24).toString('hex'),expiresAt=new Date(Date.now()+d.settings.quoteMinutes*60000).toISOString();
-  const quote:PublicQuote={id,total:result.total,currency:'VND',expiresAt,revision:d.settings.revision,items:result.items,...(result.recipePricing?{recipePricing:result.recipePricing}:{})};
+  const quote:PublicQuote={id,total:result.total,currency:'VND',expiresAt,revision:d.settings.revision,items:result.items,...(recipe?{recipe:recipeVisual(recipe,result.choices,d.products)}:{}),...(result.recipePricing?{recipePricing:result.recipePricing}:{})};
   await c.query('INSERT INTO quotes(id,public_data,private_data,expires_at,revision) VALUES($1,$2::jsonb,$3::jsonb,$4,$5)',[id,JSON.stringify(quote),JSON.stringify({choices:result.choices,laborMode,recipeId:recipe?.id,calculation:result.calculation}),expiresAt,d.settings.revision]);return quote;
  });
 }
@@ -57,6 +59,7 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
   const id=clean(v.id,'Mã sản phẩm',80);if(!/^[\w-]+$/.test(id)||!groups.includes(v.f))fail('Sản phẩm không hợp lệ.');
   const old=d.products.find(p=>p.id===id);if(d.baseRules.some(r=>r.baseId===id)&&v.f!=='base')fail('Đế đang được chậu sử dụng. Hãy bỏ liên kết đế trước khi đổi nhóm.');
   const p:Product={id,f:v.f,name:clean(v.name,'Tên sản phẩm'),price:amount(v.price,'Đơn giá vốn'),unit:v.f==='lan'?'cành':['chau','base'].includes(v.f)?'cái':clean(v.unit,'Đơn vị',30),img:imageUrl(v.img),description:clean(v.description??'','Mô tả',2000,false),color:clean(v.color??'','Màu sắc',80,false),size:clean(v.size??'','Quy cách',150,false),active:v.f!=='tt'&&v.active===true,priceConfirmed:v.priceConfirmed===true,...(old?.legacyPricing?{legacyPricing:old.legacyPricing}:{})};
+ await referenceCatalogImage(c,p.img);
  p.priceConfirmed=true;
  if(p.f==='lan'){
   if(v.flowerColors!==undefined&&(!Array.isArray(v.flowerColors)||normalizeFlowerColors(v.flowerColors).length!==v.flowerColors.length))fail('Chọn màu hoa từ danh sách chuẩn, không nhập màu trùng hoặc không hợp lệ.');
@@ -74,6 +77,7 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
   const id=clean(v.id,'Mã mẫu',80);if(!/^[\w-]+$/.test(id)||!['canh','goi'].includes(v.laborMode)||!Array.isArray(v.items)||v.items.length>800)fail('Mẫu hoặc thành phần không hợp lệ.');
   const seen=new Set<string>();const items:Choice[]=v.items.map((i:Choice)=>{const product=d.products.find(p=>p.id===i?.productId&&!['tt','base'].includes(p.f));if(!product||seen.has(i.productId)||typeof i.quantity!=='number'||!Number.isFinite(i.quantity)||i.quantity<=0||i.quantity>10000||(['lan','chau'].includes(product.f)&&!Number.isInteger(i.quantity)))fail('Thành phần mẫu không hợp lệ.');seen.add(i.productId);return {productId:i.productId,quantity:i.quantity};});
   const old=d.recipes.find(r=>r.id===id);const r:Recipe={id,name:clean(v.name,'Tên mẫu'),subtitle:clean(v.subtitle??'','Quy cách',2000,false),occasion:clean(v.occasion??'','Dịp sử dụng',100,false),space:clean(v.space??'','Vị trí đặt',100,false),colors:clean(v.colors??'','Màu hoa',200,false),image:imageUrl(v.image),published:v.published===true,featured:v.featured===true,reviewed:v.reviewed===true,laborMode:v.laborMode,items,...(old?.legacyItems?{legacyItems:old.legacyItems}:{})};
+ await referenceCatalogImage(c,r.image);
  r.salePrice=Object.hasOwn(v,'salePrice')?(v.salePrice==null||v.salePrice===''?null:amount(v.salePrice,'Giá bán trọn mẫu')):old?.salePrice??null;
  if(Object.hasOwn(v,'customization')){
   const p=v.customization;if(!p||typeof p!=='object'||!Array.isArray(p.allowedGroups)||p.allowedGroups.some((g:unknown)=>!customerGroups.some(group=>group===g)))fail('Nhóm được tùy chỉnh không hợp lệ.');

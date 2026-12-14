@@ -1,7 +1,7 @@
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./hoa-lan-shop/lib/shared/recipe-adjustment.cjs'));
-  else root.LanPricing = factory(root.LanRecipePricing);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (recipeEngine) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./hoa-lan-shop/lib/shared/recipe-adjustment.cjs'),require('./hoa-lan-shop/lib/shared/images.cjs'));
+  else root.LanPricing = factory(root.LanRecipePricing,root.LanImages);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (recipeEngine,images) {
   'use strict';
   const groups = ['lan', 'chau', 'tt', 'go', 'decor', 'base'];
   const fail = message => { throw new Error(message); };
@@ -10,19 +10,7 @@
     return value;
   }
   function text(value, max = 500) { return String(value ?? '').trim().slice(0, max); }
-  function imageUrl(value) {
-    value = text(value, 2000);
-    if (!value) return '';
-    if (/^\/images\/[\w.-]+$/.test(value)) return value;
-    let url;
-    try { url = new URL(value); } catch { fail('Link ảnh phải bắt đầu bằng https:// hoặc http://.'); }
-    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) fail('Link ảnh không hợp lệ.');
-    // Link chia sẻ Drive vẫn cần quyền xem công khai của chủ ảnh.
-    const drive = url.hostname === 'drive.google.com' || url.hostname === 'www.drive.google.com';
-    const id = drive && (url.pathname.match(/\/file\/d\/([\w-]+)/)?.[1] || url.searchParams.get('id'));
-    if (id && /^[\w-]+$/.test(id)) return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1000';
-    return url.href;
-  }
+  const imageUrl=images.imageUrl;
   function validateCatalog(input) {
     if (!input || !Array.isArray(input.products) || input.products.length > 2000 || !input.settings) fail('Dữ liệu danh mục không hợp lệ.');
     const ids = new Set();

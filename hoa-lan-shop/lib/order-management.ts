@@ -6,7 +6,7 @@ import {validateProposal} from './request-brief';
 import {statuses,statusNames,orderTransitions,paymentStatuses,type Status} from './types';
 
 const orderColumns='id,code,status,customer,snapshot,pricing_snapshot,confirmed_total,delivery_fee,staff_note,confirmation_note,payment_status,payment_note,completed_at,created_at,updated_at,request_kind,brief,proposal';
-export async function adminOrder(id:string){const row=(await(await database()).query<Record<string,any>>('SELECT '+orderColumns+' FROM orders WHERE id=$1',[id])).rows[0];if(!row)fail('Không tìm thấy yêu cầu.',404);return row;}
+export async function adminOrder(id:string):Promise<Record<string,any>>{const row=(await(await database()).query<Record<string,any>>('SELECT '+orderColumns+' FROM orders WHERE id=$1',[id])).rows[0];if(!row)fail('Không tìm thấy yêu cầu.',404);return {...row,events:(await(await database()).query('SELECT id,status,public_note,created_at FROM order_events WHERE order_id=$1 ORDER BY id',[id])).rows};}
 type OrdersPage={items:Record<string,any>[];total:number;page:number;pageSize:number};
 export function adminOrders():Promise<Record<string,any>[]>;
 export function adminOrders(input:Record<string,unknown>):Promise<OrdersPage>;

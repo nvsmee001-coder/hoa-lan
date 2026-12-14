@@ -19,7 +19,7 @@ export async function checkRecipePricing({call,evaluate,wait,click,textClick,inp
  assert.ok(await evaluate("document.querySelector('.recipe-price-comparison').textContent.includes('2.500.000')"));
  await input('[name=image]','/images/pink.webp');await wait("document.querySelector('.admin-recipe-preview img').getAttribute('src')==='/images/pink.webp'&&document.querySelector('.admin-recipe-preview img').naturalWidth>0");
  await screenshot('admin-recipe-photo-price.png');
- await input('[name=image]','/images/recipe-missing-test.webp');await wait("document.querySelector('.admin-recipe-preview').textContent.includes('Không tải được ảnh mẫu')");
+ await input('[name=image]','/images/recipe-missing-test.webp');await wait("document.querySelector('.admin-recipe-preview').textContent.includes('Không tải được ảnh')");
  await input('[name=image]','/images/pink.webp');await wait("!!document.querySelector('.admin-recipe-preview img')&&document.querySelector('.admin-recipe-preview img').naturalWidth>0");
  await evaluate("document.querySelector('form.admin-panel').requestSubmit()");await wait("!!document.querySelector('.editor-notice .admin-message')");
  await call('Page.navigate',{url:base+'/#mau-chau'});await wait("!!document.querySelector('[aria-label=\"Tìm mẫu\"]')");await input('[aria-label="Tìm mẫu"]','Mẫu giá trọn kiểm tra');await wait("document.querySelectorAll('.catalog-grid .product-card').length===1");await click('.catalog-grid .title-button');await wait("!!document.querySelector('.product-modal')");await textClick('Chọn mẫu và tùy chỉnh','.product-modal');

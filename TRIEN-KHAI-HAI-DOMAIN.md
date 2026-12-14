@@ -171,8 +171,16 @@ if [ -d "$HOME/.local/share/hoa-lan-shop/media" ]; then
 fi
 ```
 
-Khi phục hồi/chuyển máy, đối chiếu database dump và bản ảnh cùng đợt. Code cũ chưa hỗ trợ yêu cầu tư vấn không hiểu snapshot có tổng `null`; không tự hạ code sau khi đã nhận loại yêu cầu mới. API giới hạn ảnh 800 KB, body upload 900 KB; trình duyệt tối ưu trước khi gửi nên không phải tăng giới hạn upload hoặc sửa vhost dự án khác.
+Khi phục hồi/chuyển máy, đối chiếu database dump và bản ảnh cùng đợt. Code cũ chưa hỗ trợ yêu cầu tư vấn không hiểu snapshot có tổng `null`; không tự hạ code sau khi đã nhận loại yêu cầu mới. API giới hạn ảnh 400 KB, body upload khách 900 KB và admin 450 KB; trình duyệt tối ưu trước khi gửi nên không phải tăng giới hạn upload hoặc sửa vhost dự án khác.
 
 Sau cập nhật, admin điền điện thoại/Zalo/giờ tư vấn thực tế. Kiểm tra đặt nguyên mẫu, gửi ảnh + ghi chú + chậu riêng, xem ảnh trong admin, ghi phương án và chốt giá, rồi mở link theo dõi để đối chiếu. Sale liên hệ người đặt; không tự nhắn người nhận quà hoặc gửi tin bằng dịch vụ mới.
+
+## 7. Ảnh admin và ba tab yêu cầu (migration 8)
+
+Tiếp tục cập nhật bằng cùng bộ cài PM2. Shop thêm kho ảnh danh mục trong `SHOP_MEDIA_DIR/catalog`, cùng thư mục backup media hiện có. Admin vẫn dán link được; upload có phiên đăng nhập và ảnh được tối ưu <400 KB. Nội bộ/admin/khách dùng cùng ảnh, không có alias/port/database mới. Ảnh đã ghi với đơn giữ theo snapshot, không tự đổi khi danh mục đổi.
+
+Mặc định hai kho 256 MB, tổng 512 MB; cấu hình qua `CATALOG_MEDIA_LIMIT_MB`, `CUSTOMER_MEDIA_LIMIT_MB`, `SHOP_MEDIA_LIMIT_MB` nếu đã xem xét dung lượng. Dọn ảnh hàng ngày đúng chính sách ở [DEPLOY.md](hoa-lan-shop/DEPLOY.md), giữ ảnh danh mục còn dùng và ảnh trong snapshot. Cơ chế giữ hai backup triển khai mới có marker đã được chủ dự án chấp thuận; giữ bản nhập JSON và các bản chưa xác minh, không xóa dữ liệu dự án khác.
+
+Kiểm tra sau cập nhật: tải ảnh sản phẩm/mẫu trong admin → lưu → xem cùng ảnh tại hoalan và dathoa; mở yêu cầu thấy đúng ba tab, chuyển tab không mất sửa đổi; chốt đơn và đối chiếu lịch sử tiến trình. Chi tiết thao tác ở [ADMIN.md](hoa-lan-shop/ADMIN.md).
 
 Tài liệu công cụ: [PM2 ecosystem](https://pm2.keymetrics.io/docs/usage/application-declaration/), [PM2 startup/save](https://pm2.keymetrics.io/docs/usage/startup/).

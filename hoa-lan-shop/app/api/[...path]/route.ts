@@ -1,14 +1,23 @@
 import {NextRequest,NextResponse} from 'next/server';
 import * as shop from '@/lib/shop';
 import {storeCustomerImage,readCustomerImage,cleanupUnsentImages} from '@/lib/customer-media';
+import {storeCatalogImage,readCatalogImage} from '@/lib/catalog-media';
+import {scheduleMediaMaintenance} from '@/lib/media-maintenance';
+import {mediaLimits} from '@/lib/media-policy';
+import {database} from '@/lib/db';
 import {limitedBody} from '@/lib/request-body';
 export const runtime='nodejs';export const dynamic='force-dynamic';
 const attempts=new Map<string,{count:number;until:number}>();
 function rate(key:string,max:number,windowMs:number){const now=Date.now();let r=attempts.get(key);if(!r||r.until<now){r={count:0,until:now+windowMs};attempts.set(key,r);}if(++r.count>max)throw new shop.ShopError('Bạn thao tác hơi nhanh. Vui lòng thử lại sau.',429);if(attempts.size>10000)for(const [k,v] of attempts)if(v.until<now)attempts.delete(k);}
-async function handle(req:NextRequest){try{
+async function handle(req:NextRequest){try{scheduleMediaMaintenance();
  const route=req.nextUrl.pathname.slice(5),method=req.method,token=req.cookies.get('hl_shop_session')?.value;
  const origin=req.headers.get('origin'),host=req.headers.get('host');if(origin&&new URL(origin).host!==host)throw new shop.ShopError('Nguồn yêu cầu không hợp lệ.',403);
  const ip=req.headers.get('x-real-ip')||'local';
+ if(route==='catalog-media'&&method==='POST'){
+  if(!await shop.authenticated(token))throw new shop.ShopError('Hãy đăng nhập quản trị.',401);rate('catalog-media:'+ip,30,60000);
+  const contentType=req.headers.get('content-type')||'';if(!contentType.startsWith('multipart/form-data'))throw new shop.ShopError('Cần chọn một ảnh.',415);const bytes=await limitedBody(req,450000);let form:FormData;try{form=await new Response(bytes,{headers:{'Content-Type':contentType}}).formData();}catch{throw new shop.ShopError('Dữ liệu ảnh không hợp lệ.');}const file=form.get('image');if(!(file instanceof File))throw new shop.ShopError('Hãy chọn ảnh.');return NextResponse.json(await storeCatalogImage(new Uint8Array(await file.arrayBuffer())),{status:201,headers:{'Cache-Control':'no-store'}});
+ }
+ if(route.startsWith('catalog-media/')&&['GET','HEAD'].includes(method)){const photo=await readCatalogImage(route.slice('catalog-media/'.length));return new NextResponse(method==='HEAD'?null:new Uint8Array(photo.bytes),{headers:{'Content-Type':photo.contentType,'Content-Length':String(photo.bytes.length),'Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff'}});}
  if(route==='customer-media'&&method==='POST'){
   rate('media:'+ip,20,60000);const contentType=req.headers.get('content-type')||'';if(!contentType.startsWith('multipart/form-data'))throw new shop.ShopError('Cần chọn một ảnh.',415);
   const bytes=await limitedBody(req,900000);let form:FormData;try{form=await new Response(bytes,{headers:{'Content-Type':contentType}}).formData();}catch{throw new shop.ShopError('Dữ liệu ảnh không hợp lệ.');}const file=form.get('image');if(!(file instanceof File))throw new shop.ShopError('Hãy chọn ảnh để gửi.');
@@ -31,6 +40,7 @@ async function handle(req:NextRequest){try{
  if(route==='admin/internal/guides'&&['PUT','DELETE'].includes(method))return json(await shop.saveInternalGuide(input,method==='DELETE'));
  if(route==='admin/internal/quotes'&&method==='GET')return json(await shop.internalQuotes(Object.fromEntries(req.nextUrl.searchParams)));
  if(route.startsWith('admin/internal/quotes/')&&method==='DELETE')return json(await shop.deleteInternalQuote(route.slice('admin/internal/quotes/'.length)));
+ if(route==='admin/media-usage'&&method==='GET'){const usage=(await(await database()).query('SELECT (SELECT COALESCE(sum(byte_size),0) FROM catalog_media)::text AS catalog,(SELECT COALESCE(sum(byte_size),0) FROM customer_media)::text AS customer')).rows[0];return json({catalog:Number(usage.catalog),customer:Number(usage.customer),limits:mediaLimits()});}
  if(route==='admin/catalog'&&method==='GET')return json(await shop.adminCatalog());
  if(route==='admin/catalog'&&method==='PUT')return json(await shop.saveCatalog(input));
  if(route==='admin/catalog'&&method==='DELETE')return json(await shop.deleteCatalog(input));
@@ -41,4 +51,4 @@ async function handle(req:NextRequest){try{
  if(route==='admin/password'&&method==='PUT'){await shop.changePassword(input.currentPassword,input.newPassword,token!);return json({ok:true});}
  throw new shop.ShopError('Không tìm thấy đường dẫn.',404);
  }catch(e){if(e instanceof shop.ShopError)return NextResponse.json({error:e.message},{status:e.status});console.error('Shop API:',e);return NextResponse.json({error:'Chưa thực hiện được yêu cầu. Vui lòng thử lại sau.'},{status:500});}}
-export const GET=handle,POST=handle,PUT=handle,DELETE=handle;
+export const GET=handle,HEAD=handle,POST=handle,PUT=handle,DELETE=handle;

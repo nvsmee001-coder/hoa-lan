@@ -38,9 +38,9 @@ function decimal(value,label,max=10000,integer=false){
   const s=String(value).trim();const n=Number(s.replace(',','.'));
   if(!/^\d+(?:[.,]\d{1,2})?$/.test(s)||n>max||(integer&&!Number.isInteger(n)))throw new Error(label+(integer?' cần là số nguyên':' không hợp lệ')+'.');return n;
 }
-function thumb(p){let url='';try{url=P.imageUrl(p.img);if(url.startsWith('/images/')&&catalog?.sharedDatabase)url=catalog.customerOrigin+url;}catch{}return url?`<img src="${esc(url)}" alt="${esc(p.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:ICON[p.f];}
+function thumb(p){let url='';try{url=P.imageUrl(p.img);if(url.startsWith('/')&&catalog?.sharedDatabase)url=catalog.customerOrigin+url;}catch{}return url?`<img src="${esc(url)}" alt="${esc(p.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:'<span class="image-fallback">Chưa có ảnh</span>';}
 // Link sai/quyền Drive chưa công khai không làm vỡ thẻ sản phẩm.
-document.addEventListener('error',e=>{if(e.target.tagName==='IMG'){const el=e.target;el.replaceWith(Object.assign(document.createElement('span'),{className:'image-fallback',textContent:'Ảnh chưa mở được'}));}},true);
+document.addEventListener('error',e=>{if(e.target.tagName==='IMG'){const el=e.target;el.replaceWith(Object.assign(document.createElement('span'),{className:'image-fallback',textContent:'Không tải được ảnh'}));}},true);
 function draftStore(){try{localStorage.setItem('lanq.v2.draft',JSON.stringify(q));}catch{ /* Bản nháp tạm; báo giá chỉ báo lưu thành công sau khi VPS xác nhận. */ }}
 function alignDraft(source){
   const fresh=P.blank(catalog.settings), removed=[];

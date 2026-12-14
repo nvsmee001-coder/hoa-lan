@@ -5,14 +5,14 @@ window.LanResources={create:function(bridge){
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
   const money=n=>Math.round(n||0).toLocaleString('vi-VN')+' đ';
-  const groups={lan:'Hoa lan',chau:'Chậu',tt:'Trang trí',go:'Gỗ lũa'};
+  const groups={lan:'Hoa lan',chau:'Chậu / bình',tt:'Lưu trữ · đã gộp công',go:'Gỗ / lũa',decor:'Cây lá phụ & decor',base:'Đế chậu'};
   const categories={'nhan-biet':'Nhận biết','cham-soc':'Chăm sóc','ky-thuat':'Kỹ thuật ghép chậu','phoi-mau':'Phối màu','tu-van':'Tư vấn khách','phong-thuy':'Phong thủy / quan niệm'};
   const state={guides:null,templates:null,guideId:null,templateId:null,optional:new Set(),guideSearch:'',category:'',templateSearch:'',occasion:'',budget:'',adminKind:'guides',adminData:null,editId:null,dirty:false};
   let adminEpoch=0;
   const publicRequests={};
   async function api(route,options={}){const res=await fetch(route,{...options,headers:{'Content-Type':'application/json'}});let data;try{data=await res.json();}catch{throw new Error('Chưa tải được nội dung từ VPS.');}if(!res.ok)throw new Error(data.error||'Chưa thực hiện được yêu cầu.');return data;}
-  function image(url,name,fallback='Ảnh do cửa hàng bổ sung'){
-    let safe='';try{safe=P.imageUrl(url||'');}catch{}
+  function image(url,name,fallback='Chưa có ảnh'){
+    let safe='';try{safe=P.imageUrl(url||'');if(safe.startsWith('/')&&bridge.getCatalog().sharedDatabase)safe=bridge.getCatalog().customerOrigin+safe;}catch{}
     return safe?`<div class="res-picture"><img src="${esc(safe)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer"></div>`:`<div class="res-picture"><span class="res-picture-placeholder">${esc(fallback)}</span></div>`;
   }
   function categoryOptions(value,all=false){return (all?'<option value="">Tất cả chủ đề</option>':'')+Object.entries(categories).map(([id,label])=>`<option value="${id}" ${id===value?'selected':''}>${label}</option>`).join('');}

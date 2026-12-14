@@ -15,7 +15,7 @@
 .resources .res-muted-badge{color:var(--mute);background:var(--bg)}
 .resources .res-price{font-size:23px;font-weight:750;color:var(--accent)}
 .resources .res-picture{display:grid;place-items:center;aspect-ratio:16/9;background:var(--soft);color:var(--accent);border-radius:12px;overflow:hidden;text-align:center;font-weight:600}
-.resources .res-picture img{width:100%;height:100%;object-fit:cover;min-height:0}
+.resources .res-picture img{width:100%;height:100%;object-fit:contain;min-height:0}
 .resources .res-picture-placeholder{display:grid;gap:4px;padding:16px}
 .resources .res-picture-placeholder b{font-size:28px}.resources .res-picture-placeholder small{font-size:12px;font-weight:400;color:var(--mute)}
 .resources .res-detail{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,30px);max-width:980px;margin:0 auto}

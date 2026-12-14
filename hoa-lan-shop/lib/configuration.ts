@@ -27,7 +27,7 @@ export function priceConfiguration(input:unknown,products:Product[],settings:Set
  if(!['canh','goi'].includes(mode))fail('Cách tính công không hợp lệ.');
  const {choices,rule}=configure(input,products,rules,requirePot),factor=1+settings.markup/100;
  let componentCost=0;const branchCount=choices.reduce((n,i)=>n+(products.find(p=>p.id===i.productId)!.f==='lan'?i.quantity:0),0);
- const items:QuoteItem[]=choices.map(i=>{const p=products.find(p=>p.id===i.productId)!;const included=p.f==='base'&&rule?.pricing==='included';const unitCost=included?0:p.price;componentCost+=unitCost*i.quantity;return {productId:p.id,name:p.name,quantity:i.quantity,unit:p.unit,group:p.f,unitPrice:Math.round(unitCost*factor),lineTotal:Math.round(unitCost*i.quantity*factor),...(p.f==='base'?{automatic:true,includedInPot:included}:{})};});
+ const items:QuoteItem[]=choices.map(i=>{const p=products.find(p=>p.id===i.productId)!;const included=p.f==='base'&&rule?.pricing==='included';const unitCost=included?0:p.price;componentCost+=unitCost*i.quantity;return {productId:p.id,name:p.name,img:p.img||'',quantity:i.quantity,unit:p.unit,group:p.f,unitPrice:Math.round(unitCost*factor),lineTotal:Math.round(unitCost*i.quantity*factor),...(p.f==='base'?{automatic:true,includedInPot:included}:{})};});
  const laborCost=mode==='goi'?settings.laborPackage:branchCount*settings.laborPerBranch;
  const cost=componentCost+laborCost,raw=Math.round(cost*factor),total=settings.round?Math.ceil(raw/settings.round)*settings.round:raw;
  if(!Number.isSafeInteger(total)||total<0)fail('Giá cấu hình vượt giới hạn.');

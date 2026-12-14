@@ -9,6 +9,8 @@ Repo chứa hai ứng dụng, triển khai bằng **một PostgreSQL chung**:
 
 **Triển khai/cập nhật: đọc [TRIEN-KHAI-HAI-DOMAIN.md](TRIEN-KHAI-HAI-DOMAIN.md). Hai app chạy PM2 bằng admin1; Compose gốc chỉ chạy PostgreSQL.** Danh mục, bảng giá và mẫu chậu dùng chung; quản trị duy nhất tại `dathoa.smee.vn/quan-tri`. Báo giá nội bộ và đơn khách vẫn tách bảng trong cùng database. Cẩm nang sale và báo giá nội bộ được quản lý tại admin chung. Nhập JSON cũ một lần, giữ lịch sử/mật khẩu, không tự chia giá cũ theo cây.
 
+Admin chung hỗ trợ ảnh bằng link hoặc tải lên VPS, dùng cùng ảnh ở cả hai trang. Ảnh tối ưu dưới 400 KB, kho mặc định tổng 512 MB và có dọn theo trạng thái/tham chiếu. Chi tiết yêu cầu chia ba tab khách hàng, sản phẩm/ảnh và tiến trình xử lý; xem [hướng dẫn admin](hoa-lan-shop/ADMIN.md).
+
 ## Bản nội bộ khi chạy riêng để phát triển
 
 Ứng dụng nhẹ cho sale tra cứu sản phẩm, tính giá, chọn mẫu chậu và đọc cẩm nang. Admin quản lý bảng giá, thông số, link ảnh và nội dung hướng dẫn.

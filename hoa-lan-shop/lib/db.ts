@@ -111,6 +111,11 @@ async function open():Promise<Database>{
      await c.query('CREATE INDEX IF NOT EXISTS customer_media_order_idx ON customer_media(order_id)');
      await c.query('INSERT INTO migrations(version) VALUES(7)');
    }
+   if(!(await c.query('SELECT version FROM migrations WHERE version=8')).rows.length){
+     await c.query('CREATE TABLE IF NOT EXISTS catalog_media(id text PRIMARY KEY,content_type text NOT NULL,byte_size integer NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),last_reference_at timestamptz NOT NULL DEFAULT now())');
+     await c.query('CREATE INDEX IF NOT EXISTS order_events_order_idx ON order_events(order_id,id)');
+     await c.query('INSERT INTO migrations(version) VALUES(8)');
+   }
  });}catch(e){await db.close();throw e;}return db;
 }
 export function database(){if(!global.shopDatabase)global.shopDatabase=open().catch(e=>{global.shopDatabase=undefined;throw e;});return global.shopDatabase;}

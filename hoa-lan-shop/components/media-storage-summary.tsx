@@ -1,0 +1,4 @@
+'use client';
+import {useEffect,useState} from 'react';
+import {api} from '@/lib/client';
+export function MediaStorageSummary(){const [data,setData]=useState<any>(null),[error,setError]=useState('');useEffect(()=>{api('admin/media-usage').then(setData).catch(e=>setError(e.message));},[]);const mb=(n:number)=>(n/1024/1024).toLocaleString('vi-VN',{maximumFractionDigits:1})+' MB';return <section className="base-rule-editor"><h3>Dung lượng ảnh trên VPS</h3>{data?<><p>Danh mục: <b>{mb(data.catalog)}</b> / {mb(data.limits.catalog)}<br/>Ảnh khách: <b>{mb(data.customer)}</b> / {mb(data.limits.customer)}<br/>Giới hạn tổng: {mb(data.limits.total)}</p><small>Dọn định kỳ mỗi ngày. Ảnh danh mục đang dùng hoặc nằm trong snapshot đơn/báo giá được giữ.</small></>:<p className="admin-note">{error||'Đang kiểm tra dung lượng…'}</p>}</section>;}

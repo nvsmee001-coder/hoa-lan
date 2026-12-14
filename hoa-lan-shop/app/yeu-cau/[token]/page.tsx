@@ -3,6 +3,8 @@ import {notFound} from 'next/navigation';
 import {publicOrder} from '@/lib/shop';
 import {money} from '@/lib/client';
 import {RecipePriceBreakdown} from '@/components/recipe-price-summary';
+import {OrderVisuals} from '@/components/order-visuals';
+import '@/components/admin-order-tabs.css';
 import {ContactActions} from '@/components/contact-actions';
 import {BriefSummary,ProposalSummary} from '@/components/request-brief-summary';
 import {statusNames,paymentStatuses,type Status} from '@/lib/types';
@@ -20,6 +22,6 @@ export default async function Page({params}:{params:Promise<{token:string}>}){
  <RecipePriceBreakdown quote={order.quote}/><div className="tracking-box"><p>{order.confirmedTotal!=null?'Giá chậu đã chốt':order.kind==='consultation'?'Giá hoàn thiện':'Giá chậu dự kiến'}</p><strong className={value==null?'tracking-empty-price':''}>{value==null?'Chờ cửa hàng tư vấn và báo giá':money(value)}</strong><p className="help-text">{order.deliveryFee==null?'Phí giao: chờ xác nhận.':'Phí giao: '+money(order.deliveryFee)}{order.confirmedTotal!=null&&order.deliveryFee!=null&&<><br/>Tổng đã xác nhận: {money(order.confirmedTotal+order.deliveryFee)}</>}</p></div>
  <p className="help-text">Thanh toán: {paymentStatuses[order.paymentStatus as keyof typeof paymentStatuses]||paymentStatuses.unpaid}</p>
  <ProposalSummary proposal={order.proposal} confirmed={confirmed}/>{order.kind==='consultation'&&<BriefSummary brief={order.brief}/>}
- {!!order.quote.items.length&&<><h2 style={{fontSize:16,marginTop:25}}>{order.kind==='consultation'?'Thành phần bạn đang cân nhắc':'Thành phần lúc gửi yêu cầu'}</h2><div className="summary-items" style={{marginBottom:30}}>{order.quote.items.map(i=><div key={i.productId}><span>{i.name}{i.automatic&&<small> · Đế đi kèm{i.includedInPot?' (đã gộp giá)':''}</small>}</span><b>× {i.quantity} {i.unit}</b></div>)}</div></>}
+ <OrderVisuals snapshot={order.quote}/>{!!order.quote.items.length&&<><h2 style={{fontSize:16,marginTop:25}}>{order.kind==='consultation'?'Thành phần bạn đang cân nhắc':'Thành phần lúc gửi yêu cầu'}</h2><div className="summary-items" style={{marginBottom:30}}>{order.quote.items.map(i=><div key={i.productId}><span>{i.name}{i.automatic&&<small> · Đế đi kèm{i.includedInPot?' (đã gộp giá)':''}</small>}</span><b>× {i.quantity} {i.unit}</b></div>)}</div></>}
  {order.events.map((event:any,i:number)=><div className="tracking-event" key={i}><b>{statusNames[event.status as Status]}</b><p>{event.public_note}</p><small>{new Date(event.created_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</small></div>)}<div className="admin-actions"><Link className="button primary" href="/">Về trang đặt chậu</Link><Link className="button secondary" href={'/yeu-cau/'+token}>Cập nhật tiến trình</Link></div></main>;
 }

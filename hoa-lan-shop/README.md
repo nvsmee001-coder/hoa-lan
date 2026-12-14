@@ -116,8 +116,16 @@ Bản sửa này không cần tạo database, đổi volume hoặc cấu hình l
 - Admin lọc **Loại yêu cầu**, xem ảnh/ghi chú, sửa phương án, chốt giá và cập nhật tiến trình như đơn cũ. Phương án hiển thị trên link theo dõi; vốn/công/tỷ lệ và ghi chú nội bộ vẫn riêng.
 - Admin **Giá hoàn thiện** có điện thoại, số Zalo và giờ tư vấn. Nút liên hệ xuất hiện ở đầu luồng, trang mẫu, bảng lựa chọn, form và trang theo dõi; trang theo dõi có nút sao chép mã. Đây là liên kết gọi/Zalo, không tự gửi tin.
 
-Migration 7 thêm các trường yêu cầu và bảng `customer_media` vào PostgreSQL hiện có, không đổi sản phẩm, mẫu, đơn cũ hoặc mật khẩu. Ảnh **danh mục** vẫn nhập link. Riêng ảnh **khách gửi**, trình duyệt tối ưu thành JPEG tối đa 750 KB/ảnh, tối đa 5 ảnh/yêu cầu; API chặn trên 800 KB và chỉ phục vụ JPEG/PNG/WebP. File lưu ngoài Git/Next public qua `SHOP_MEDIA_DIR`; PM2 tự đặt `/home/admin1/.local/share/hoa-lan-shop/media` theo home của user. DB giữ mã ảnh, loại/dung lượng, quyền gắn vào yêu cầu, không lưu file nhị phân.
+Migration 7 thêm các trường yêu cầu và bảng `customer_media` vào PostgreSQL hiện có, không đổi sản phẩm, mẫu, đơn cũ hoặc mật khẩu. Bản hiện tại (migration 8) hỗ trợ link và tải ảnh danh mục. Trình duyệt tối ưu JPEG dưới 400 KB/ảnh, khách gửi tối đa 5 ảnh/yêu cầu; API chặn trên 400 KB và chỉ phục vụ JPEG/PNG/WebP. File lưu ngoài Git/Next public qua `SHOP_MEDIA_DIR`; PM2 tự đặt `/home/admin1/.local/share/hoa-lan-shop/media` theo home của user. DB giữ mã ảnh, loại/dung lượng, quyền gắn vào yêu cầu, không lưu file nhị phân.
 
-Ảnh có URL mã ngẫu nhiên dài, không có API liệt kê công khai, không tự vào thư viện mẫu. Ai được chia sẻ link ảnh hoặc link theo dõi có thể xem ảnh. Upload chưa gửi hết hạn sau 48 giờ và được thu dọn khi có lượt upload tiếp; ảnh đã gửi được giữ cùng yêu cầu. Bản nháp tư vấn và ghi chú lưu riêng trong session tab tối đa 24 giờ. Bộ cài backup database và thư mục ảnh nếu đã có. Xem [DEPLOY.md](DEPLOY.md) trước khi cập nhật/chuyển VPS.
+Ảnh có URL mã ngẫu nhiên dài, không có API liệt kê công khai, không tự vào thư viện mẫu. Ai được chia sẻ link ảnh hoặc link theo dõi có thể xem ảnh. Upload khách chưa gửi hết hạn sau 24 giờ; ảnh đơn đang xử lý được giữ, đơn hoàn tất giữ thêm 90 ngày và đơn hủy 30 ngày. Dọn định kỳ không xóa đơn hoặc ghi chú. Bản nháp tư vấn và ghi chú lưu riêng trong session tab tối đa 24 giờ. Bộ cài backup database và thư mục ảnh nếu đã có. Xem [DEPLOY.md](DEPLOY.md) trước khi cập nhật/chuyển VPS.
 
 Các nhóm đồ có sẵn được giữ cùng bản chọn 7 ngày; khi chi tiết phiên hết hạn, hệ thống giữ nhóm và nhắc bổ sung lại mô tả/ảnh, tiếp tục chờ tư vấn. Không tự chuyển sang tính giá tự động bằng cách bỏ phần đồ khách đã có.
+
+## Ảnh danh mục chung và chi tiết yêu cầu
+
+Migration 8 thêm kho `catalog_media`, tách khỏi ảnh khách, mặc định 256 MB mỗi kho và 512 MB tổng. Admin sản phẩm/mẫu nhận tải lên (JPEG tối ưu <400 KB) hoặc link; API upload yêu cầu đăng nhập. Ảnh được ghi thành URL trong JSONB danh mục nên ba giao diện dùng cùng nguồn. Module `lib/shared/images.cjs` chuẩn hóa URL/Drive/đường dẫn ảnh của app; bỏ ảnh tự minh họa theo mã SKU/mẫu khi chưa có ảnh thật. Bản nội bộ dùng cùng tông xanh và khung ảnh hiển thị đủ, giữ chức năng tính giá hiện có.
+
+Báo giá/đơn mới lưu ảnh thành phần và ảnh mẫu trong snapshot; chỉnh ảnh sau này không đổi bản đã gửi. Đơn cũ có thể khôi phục ảnh đã ghi trong snapshot định giá; admin có thể xem thêm ảnh hiện tại khi snapshot thiếu, với nhãn rõ. Giá vốn và hướng dẫn nội bộ không được trả theo API khách.
+
+Chi tiết admin chia ba tab: thông tin khách; sản phẩm/ảnh/ý tưởng; tiến trình/báo giá/thanh toán/lịch sử. Chuyển tab giữ bản đang sửa, validation mở đúng tab khi có lỗi. Kho ảnh có dọn định kỳ và backup theo [DEPLOY.md](DEPLOY.md).

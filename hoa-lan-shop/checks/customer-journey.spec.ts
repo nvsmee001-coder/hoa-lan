@@ -42,10 +42,10 @@ test('Đặt nhanh giữ nguyên kiểm tra giá; chỉ được để thông ti
  assert.equal((await shop.adminOrders({page:'1',kind:'priced'})).total,1);assert.equal((await shop.adminOrders({page:'1',kind:'consultation'})).total,1);
 });
 test('Ràng buộc ảnh/link/đồ có sẵn và giới hạn body áp dụng ở server',async t=>{
- await temporary(t);assert.throws(()=>imageType(Buffer.from('<svg onload="evil()"></svg>')),/Chỉ nhận ảnh/);await assert.rejects(()=>storeCustomerImage(new Uint8Array(maxImageBytes+1)),/800 KB/);
+ await temporary(t);assert.throws(()=>imageType(Buffer.from('<svg onload="evil()"></svg>')),/Chỉ nhận ảnh/);await assert.rejects(()=>storeCustomerImage(new Uint8Array(maxImageBytes+1)),/400 KB/);
  await assert.rejects(()=>readCustomerImage('../etc/passwd'),/Không tìm thấy/);
  for(const change of [{links:['javascript:alert(1)']},{links:['https://user:pass@example.com']},{owned:[{group:'lan',quantity:1.5,description:''}]},{owned:[{group:'chau',quantity:2,description:''}]},{owned:[{group:'chau',quantity:1,description:''},{group:'chau',quantity:1,description:''}]},{photos:Array(6).fill({})}])assert.throws(()=>validateBrief({...emptyBrief(),...change}));
  const image=await storeCustomerImage(png);await(await database()).query("UPDATE customer_media SET created_at=now()-interval '49 hours' WHERE id=$1",[image.id]);await assert.rejects(()=>readCustomerImage(image.id),/hết hạn/);
  await assert.rejects(()=>limitedBody(new Request('http://localhost',{method:'POST',body:'123456789'}),5),/quá lớn/);assert.equal(new TextDecoder().decode(await limitedBody(new Request('http://localhost',{method:'POST',body:'123'}),5)),'123');
- const oldLimit=process.env.SHOP_MEDIA_LIMIT_MB;process.env.SHOP_MEDIA_LIMIT_MB='1';try{const large=Buffer.alloc(600000);png.copy(large);await storeCustomerImage(large);await assert.rejects(()=>storeCustomerImage(large),/tạm chưa nhận thêm ảnh/);}finally{if(oldLimit===undefined)delete process.env.SHOP_MEDIA_LIMIT_MB;else process.env.SHOP_MEDIA_LIMIT_MB=oldLimit;}
+ const oldLimit=process.env.SHOP_MEDIA_LIMIT_MB;process.env.SHOP_MEDIA_LIMIT_MB='1';try{const large=Buffer.alloc(390000);png.copy(large);await storeCustomerImage(large);await storeCustomerImage(large);await assert.rejects(()=>storeCustomerImage(large),/giới hạn/);}finally{if(oldLimit===undefined)delete process.env.SHOP_MEDIA_LIMIT_MB;else process.env.SHOP_MEDIA_LIMIT_MB=oldLimit;}
 });

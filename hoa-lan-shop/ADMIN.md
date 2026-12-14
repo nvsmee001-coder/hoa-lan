@@ -25,7 +25,7 @@ Không còn checkbox xác nhận giá, công hay đã rà mẫu. Giá hiện lư
 
 ## Giá trọn mẫu và ảnh mẫu trong admin
 
-Danh sách **Mẫu chậu** có ảnh thu nhỏ, vẫn tối đa 6 mục mỗi trang. Mở mẫu sẽ thấy ảnh lớn hiển thị đủ khung, không cắt chậu. Sửa link ảnh xem được ngay trước khi lưu; link Google Drive công khai được chuyển sang link xem ảnh. Không upload hoặc lưu file ảnh. Ảnh lỗi có thông báo; ảnh minh họa của mẫu cũ có nhãn rõ, không coi là ảnh thực tế.
+Danh sách **Mẫu chậu** có ảnh thu nhỏ, vẫn tối đa 6 mục mỗi trang. Mở mẫu sẽ thấy ảnh lớn hiển thị đủ khung, không cắt chậu. Có thể **Tải ảnh lên** hoặc dán link trực tiếp/Google Drive, xem trước và bấm Lưu thay đổi. Ảnh tải lên được tối ưu dưới 400 KB, chỉ admin đã đăng nhập tải được. Ảnh thiếu/lỗi hiện thông báo chung; không tự lấy ảnh minh họa khác theo mã sản phẩm.
 
 - **Giá bán trọn mẫu (đ)**: để trống thì tính theo thành phần/công như trước. Nhập giá riêng thì khách đặt nguyên mẫu dùng đúng số đó, không bị làm tròn lại. Giá 0 được giữ là 0, không hiểu thành ô trống.
 - **Giá sau tùy chỉnh = giá bán mẫu + giá tính cấu hình mới − giá tính cấu hình gốc**. Cả hai cấu hình so sánh trên cùng bảng giá/công/làm tròn/quy tắc đế hiện tại. Đổi ngang giá giữ nguyên tổng; ưu đãi giữ theo khoản tiền, không tự giảm thêm cùng tỷ lệ cho mọi món nâng cấp.
@@ -95,4 +95,14 @@ Khi khách dùng đồ riêng, kiểm tra ảnh/kích thước, tình trạng v�
 
 Nhập phương án hoàn thiện, thông tin giao hàng, giá chốt, phí giao và ghi nhận khách đồng ý rồi chốt đơn. Yêu cầu tư vấn chưa chốt hiện **Chờ cửa hàng tư vấn và báo giá**, không phải miễn phí. Có thể nhận việc chỉ làm hoàn thiện khi khách cung cấp toàn bộ; công do cửa hàng báo theo công việc thực tế. Không lấy giá bán lẻ của món khách có để tự trừ khỏi một mẫu đang ưu đãi.
 
-Ảnh khách gửi thuộc từng yêu cầu, không được tự đưa vào mẫu công khai. Ảnh sản phẩm/mẫu trong admin tiếp tục dùng link như trước. Sao lưu cả database và file ảnh theo [DEPLOY.md](DEPLOY.md).
+Ảnh khách gửi thuộc từng yêu cầu, không được tự đưa vào mẫu công khai. Ảnh sản phẩm/mẫu có thể tải lên hoặc dùng link; hai kho ảnh độc lập. Sao lưu cả database và file ảnh theo [DEPLOY.md](DEPLOY.md).
+
+## Chi tiết yêu cầu: ba tab
+
+- **Thông tin khách**: người đặt, điện thoại/email, ưu tiên liên hệ, người nhận, địa chỉ/ngày giao và ghi chú khách.
+- **Sản phẩm & ảnh**: mẫu chậu gốc nếu chọn từ mẫu; mở danh sách để xem ảnh từng thành phần và số lượng. Khách đã chỉnh mẫu thì ảnh có nhãn tham khảo, không phải ảnh xem trước chậu đã chỉnh. Yêu cầu tư vấn có ảnh khách gửi, chú thích và đồ có sẵn tại đây.
+- **Tiến trình xử lý**: nút xử lý/chốt/hoàn tất, phương án đã trao đổi, giá chốt, phí giao, thanh toán, ghi chú nội bộ/công khai và lịch sử trạng thái có thời gian.
+
+Chuyển tab giữ các trường chưa lưu; nút Lưu thay đổi lưu cả yêu cầu. Nếu trường bắt buộc ở tab khác còn thiếu/sai, biểu mẫu chuyển đến tab đó để sửa. Ảnh đơn mới giữ trong snapshot lúc gửi. Đơn cũ khôi phục ảnh từ snapshot định giá nếu đã lưu; ảnh bổ sung từ danh mục hiện tại có nhãn phân biệt, không sửa giá hay cấu hình gốc.
+
+Trong **Giá hoàn thiện**, khối **Dung lượng ảnh trên VPS** hiển thị dung lượng/hạn mức riêng danh mục và khách. Ảnh danh mục đang dùng, ảnh trong đơn/báo giá cũ được giữ. Ảnh không còn tham chiếu có thời gian đệm 30 ngày trước khi dọn; chỉ ẩn sản phẩm không làm mất ảnh.

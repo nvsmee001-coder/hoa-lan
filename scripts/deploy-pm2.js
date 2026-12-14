@@ -215,6 +215,7 @@ async function main() {
   }
   if (!inspectStartup()) throw new Error('PM2 chưa tạo được startup unit. Hai app vẫn chạy; giữ dữ liệu và kiểm tra pm2-admin1.');
   run('sudo', ['systemctl', 'enable', startup]);
+  const {finishBackup,pruneBackups}=require('./backup-retention');finishBackup(backup);pruneBackups(path.dirname(backup),2);
   console.log(`Xong: hai API thật đã sẵn sàng, PM2 đã lưu; startup ${startup}; các tiến trình khác giữ nguyên. Backup: ${backup}`);
   console.log('Tiếp theo: bash deploy/configure-dathoa-http.sh');
 }

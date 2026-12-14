@@ -152,3 +152,11 @@ test('A real systemctl listing error stays fatal and reports useful stderr witho
   });
   assert.ok(!s.commands.some(c => /npm|docker stop| up -d|pm2 stop|startOrRestart/.test(c)));
 });
+
+test('Owner-approved retention keeps two verified deployments, initial JSON and unknown folders',async t=>{
+ const {finishBackup,pruneBackups}=require('../scripts/backup-retention'),root=fs.mkdtempSync(path.join(os.tmpdir(),'orchid-backup-policy-')),base=path.join(root,'hoa-lan-common');fs.mkdirSync(base);
+ t.after(()=>{const checked=path.resolve(root);assert.equal(path.dirname(checked),path.resolve(os.tmpdir()));assert.ok(path.basename(checked).startsWith('orchid-backup-policy-'));fs.rmSync(checked,{recursive:true,force:true});});
+ const dirs=[];for(let n=1;n<=5;n++){const dir=path.join(base,'2026-12-14T00-00-0'+n+'.000Z');fs.mkdirSync(dir);fs.writeFileSync(path.join(dir,'database.dump'),'backup');finishBackup(dir);dirs.push(dir);}
+ fs.writeFileSync(path.join(dirs[0],'legacy-json.tar.gz'),'original');const unknown=path.join(base,'2026-12-13T00-00-00.000Z');fs.mkdirSync(unknown);fs.writeFileSync(path.join(unknown,'database.dump'),'unmarked');
+ assert.equal(pruneBackups(base),2);assert.ok(fs.existsSync(dirs[0]));assert.ok(!fs.existsSync(dirs[1]));assert.ok(!fs.existsSync(dirs[2]));assert.ok(fs.existsSync(dirs[3]));assert.ok(fs.existsSync(dirs[4]));assert.ok(fs.existsSync(unknown));assert.throws(()=>pruneBackups(root));
+});

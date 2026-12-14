@@ -25,14 +25,15 @@ function productionConfig({repo = root, home = os.homedir(), text} = {}) {
   url.username = 'hoa_lan_shop';
   url.password = encodeURIComponent(values.DB_PASSWORD);
   const common = {NODE_ENV: 'production', DATABASE_URL: url.href, ADMIN_INITIAL_PASSWORD: values.ADMIN_INITIAL_PASSWORD};
-  const mediaLimit=Number(values.SHOP_MEDIA_LIMIT_MB||1024);
+  const mediaLimit=Number(values.SHOP_MEDIA_LIMIT_MB||512);
   if(!Number.isSafeInteger(mediaLimit)||mediaLimit<1||mediaLimit>102400)throw new Error('SHOP_MEDIA_LIMIT_MB cần từ 1 đến 102400.');
+  for(const key of ['CATALOG_MEDIA_LIMIT_MB','CUSTOMER_MEDIA_LIMIT_MB']){const value=Number(values[key]||256);if(!Number.isSafeInteger(value)||value<1||value>102400)throw new Error(key+' cần từ 1 đến 102400.');}
   const state = path.join(home, '.local/state/hoa-lan');
   const apps = [
     {name: 'hoa-lan-internal', cwd: repo, script: path.join(repo, 'server.js'),
       env: {...common, HOST: '127.0.0.1', PORT: '3102', DATA_DIR: values.LEGACY_DATA_DIR, SHOP_ORIGIN: 'https://dathoa.smee.vn'}},
     {name: 'hoa-lan-shop', cwd: path.join(repo, 'hoa-lan-shop'), script: path.join(repo, 'hoa-lan-shop/node_modules/next/dist/bin/next'),
-      args: ['start', '--hostname', '127.0.0.1', '--port', '3202'], env: {...common,SHOP_MEDIA_DIR:path.join(home,'.local/share/hoa-lan-shop/media'),SHOP_MEDIA_LIMIT_MB:String(mediaLimit)}},
+      args: ['start', '--hostname', '127.0.0.1', '--port', '3202'], env: {...common,SHOP_MEDIA_DIR:path.join(home,'.local/share/hoa-lan-shop/media'),SHOP_MEDIA_LIMIT_MB:String(mediaLimit),CATALOG_MEDIA_LIMIT_MB:values.CATALOG_MEDIA_LIMIT_MB||'256',CUSTOMER_MEDIA_LIMIT_MB:values.CUSTOMER_MEDIA_LIMIT_MB||'256'}},
   ].map(app => ({...app, namespace: 'hoa-lan', exec_mode: 'fork', instances: 1, interpreter: process.execPath,
     watch: false, autorestart: true, min_uptime: '10s', max_restarts: 10, restart_delay: 3000,
     kill_timeout: 10000, merge_logs: true, time: true,
