@@ -4,6 +4,7 @@ const {randomBytes}=require('node:crypto');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const Pricing=require('./pricing');
+const {productMissingWithBase,recipeMissing}=require('./hoa-lan-shop/lib/shared/catalog-readiness.cjs');
 const {unifyAdminData,staffTemplate}=require('./hoa-lan-shop/lib/shared/admin-migration.cjs');
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const copy=value=>JSON.parse(JSON.stringify(value));
@@ -25,8 +26,10 @@ async function catalog(c,lock=false){
   const setting=await c.query('SELECT data FROM settings WHERE id=1'+(lock?' FOR SHARE':'')),s=setting.rows[0].data;
   const products=await c.query("SELECT data FROM products WHERE NOT(data ? 'deletedAt') ORDER BY id"),rules=await c.query('SELECT pot_id,base_id,pricing FROM pot_base_rules ORDER BY pot_id');
   const centralized=(await c.query('SELECT version FROM migrations WHERE version=6')).rows.length>0;
-  const recipes=centralized?(await c.query("SELECT data FROM recipes WHERE NOT(data ? 'deletedAt') ORDER BY id")).rows.map(r=>r.data).filter(r=>r.staffPublished??r.published):[];
-  return {revision:s.revision,updatedAt:s.sharedUpdatedAt||0,sharedDatabase:true,centralAdmin:centralized,customerOrigin:process.env.SHOP_ORIGIN||'https://dathoa.smee.vn',products:products.rows.map(r=>r.data),recipes,settings:{...s,laborPerPlant:s.laborPerBranch},baseRules:rules.rows.map(r=>({potId:r.pot_id,baseId:r.base_id,pricing:r.pricing}))};
+  const baseRules=rules.rows.map(r=>({potId:r.pot_id,baseId:r.base_id,pricing:r.pricing}));
+  const allProducts=products.rows.map(r=>r.data),readyProducts=allProducts.filter(p=>!productMissingWithBase(p,allProducts,baseRules).length);
+  const recipes=centralized?(await c.query("SELECT data FROM recipes WHERE NOT(data ? 'deletedAt') ORDER BY id")).rows.map(r=>r.data).filter(r=>(r.staffPublished??r.published)&&!recipeMissing(r,allProducts,baseRules).length):[];
+  return {revision:s.revision,updatedAt:s.sharedUpdatedAt||0,sharedDatabase:true,centralAdmin:centralized,customerOrigin:process.env.SHOP_ORIGIN||'https://dathoa.smee.vn',products:centralized?readyProducts:allProducts,recipes,settings:{...s,laborPerPlant:s.laborPerBranch},baseRules:rules.rows.map(r=>({potId:r.pot_id,baseId:r.base_id,pricing:r.pricing}))};
 }
 async function open({connectionString=process.env.DATABASE_URL,db,requireImport=true}={}){
   let owned;

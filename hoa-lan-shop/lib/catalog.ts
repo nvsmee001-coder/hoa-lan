@@ -2,18 +2,20 @@ import type {Choice,Product,Settings,Recipe,PotBaseRule,Catalog,PublicProduct,Pu
 import {priceRecipe} from './recipe-pricing';
 import {productFlowerColors,recipeFlowerColors,colorLabel} from './colors';
 
+import {productMissingWithBase,recipeMissing} from './shared/catalog-readiness.cjs';
 export type InternalCatalog={products:Product[];recipes:Recipe[];settings:Settings;baseRules:PotBaseRule[];guides:unknown[]};
 export function productIssue(p:Product,products:Product[],rules:PotBaseRule[]):string|undefined{
+ const missing=productMissingWithBase(p,products,rules);if(missing.length)return 'Thiếu: '+missing.join(', ');
  if(!p.active)return 'Đã ngừng nhận đặt';if(p.f==='tt')return 'Đã gộp trong công hoàn thiện';
  const rule=rules.find(r=>r.potId===p.id);if(rule){const base=products.find(b=>b.id===rule.baseId&&b.f==='base');if(!base||!base.active)return 'Đế bắt buộc đã ngừng bán';}
  return undefined;
 }
 export function publicCatalogData(d:InternalCatalog):Catalog{
- const products:PublicProduct[]=d.products.filter(p=>p.active&&p.f!=='tt').map(p=>{
+ const products:PublicProduct[]=d.products.filter(p=>p.active&&p.f!=='tt'&&!productMissingWithBase(p,d.products,d.baseRules).length).map(p=>{
   const issue=productIssue(p,d.products,d.baseRules),rule=d.baseRules.find(r=>r.potId===p.id),base=rule&&d.products.find(b=>b.id===rule.baseId);
-  return {id:p.id,f:p.f,name:p.name,unit:p.unit,img:p.img,description:p.description,color:p.color,flowerColors:p.f==='lan'?productFlowerColors(p):[],size:p.size,decorKind:p.decorKind,unitPrice:Math.round(p.price*(1+d.settings.markup/100)),available:!issue,...(issue?{unavailableReason:'Lựa chọn đang được cửa hàng cập nhật'}:{}),...(base&&rule?{requiredBase:{id:base.id,name:base.name,img:base.img,included:rule.pricing==='included',unitPrice:rule.pricing==='included'?0:Math.round(base.price*(1+d.settings.markup/100)),available:base.active}}:{})};
+  return {id:p.id,f:p.f,name:p.name,unit:p.unit,img:p.img,description:p.description,color:p.color,flowerColors:p.f==='lan'?productFlowerColors(p):[],size:p.size,decorKind:p.decorKind,unitPrice:Math.round(p.price!*(1+d.settings.markup/100)),available:!issue,...(issue?{unavailableReason:'Lựa chọn đang được cửa hàng cập nhật'}:{}),...(base&&rule?{requiredBase:{id:base.id,name:base.name,img:base.img,included:rule.pricing==='included',unitPrice:rule.pricing==='included'?0:Math.round(base.price!*(1+d.settings.markup/100)),available:base.active}}:{})};
  });
- const recipes:PublicRecipe[]=d.recipes.filter(r=>r.published).map(r=>{
+ const recipes:PublicRecipe[]=d.recipes.filter(r=>r.published&&!recipeMissing(r,d.products,d.baseRules).length).map(r=>{
   const colorInfo=recipeFlowerColors(r,d.products);
   const safe={id:r.id,name:r.name,subtitle:r.subtitle,occasion:r.occasion,space:r.space,colors:colorLabel(colorInfo.ids),flowerColors:colorInfo.ids,colorComplete:colorInfo.complete,image:r.image,published:r.published,featured:r.featured,...(r.customization?{customization:r.customization}:{})};let price:number|null=null,branchCount=r.items.reduce((n,i)=>n+(d.products.find(p=>p.id===i.productId)?.f==='lan'?i.quantity:0),0);
   try{const q=priceRecipe(r.items,r,d,true);price=q.total;branchCount=q.branchCount;}catch{}
@@ -22,4 +24,4 @@ export function publicCatalogData(d:InternalCatalog):Catalog{
  return {shop:{shopName:d.settings.shopName,tagline:d.settings.tagline,phone:d.settings.phone,zaloPhone:d.settings.zaloPhone||'',contactHours:d.settings.contactHours||'',revision:d.settings.revision,acceptingRequests:true,paymentMethods:d.settings.paymentMethods||['discuss','bank_transfer','cash_on_delivery'],paymentInstructions:d.settings.paymentInstructions||''},products,recipes};
 }
 
-export function recipeIssues(r:Recipe,d:InternalCatalog){const errors:string[]=[];try{priceRecipe(r.items,r,d,true);}catch(e){errors.push((e as Error).message);}return errors;}
+export function recipeIssues(r:Recipe,d:InternalCatalog){const errors:string[]=recipeMissing(r,d.products,d.baseRules);if(errors.length)return errors;try{priceRecipe(r.items,r,d,true);}catch(e){errors.push((e as Error).message);}return errors;}

@@ -1,0 +1,52 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import path from 'node:path';import os from 'node:os';
+import {database,closeDatabase} from '../lib/db';
+import * as shop from '../lib/shop';
+import {importCatalogImages} from '../lib/catalog-import';
+import {storeCatalogImage,readCatalogImage} from '../lib/catalog-media';
+import {cleanupMedia} from '../lib/media-maintenance';
+import {productMissing} from '../lib/shared/catalog-readiness.cjs';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),postgres=require('../../postgres-store.js');
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9YGmZY0AAAAASUVORK5CYII=','base64');
+async function temporary(t:any){const dir=await mkdtemp(path.join(os.tmpdir(),'orchid-drafts-'));process.env.SHOP_DB_DIR=path.join(dir,'db');process.env.SHOP_MEDIA_DIR=path.join(dir,'media');process.env.ADMIN_INITIAL_PASSWORD='1111';t.after(async()=>{await closeDatabase();if(path.dirname(dir)===os.tmpdir()&&path.basename(dir).startsWith('orchid-drafts-'))await rm(dir,{recursive:true,force:true});});}
+const save=async(kind:string,value:unknown)=>shop.saveCatalog({kind,value,revision:(await shop.internal()).settings.revision});
+const product=async(id:string)=>(await shop.internal()).products.find(p=>p.id===id)!;
+test('Nạp hàng loạt có mã từng ảnh, thử lại không trùng; lưu từng phần, giá 0 khác chưa nhập và giữ công tắc ẩn',async t=>{
+ await temporary(t);const input={requestId:'bulk-products-1',kind:'product',group:'lan',images:[{image:'https://example.test/a.jpg',sourceLabel:'hoa-a.jpg'},{image:'https://example.test/b.jpg'}]},result=await importCatalogImages(input);
+ assert.equal(new Set(result.ids).size,2);let d=await shop.internal();const revision=d.settings.revision;
+ assert.deepEqual(await importCatalogImages(input),result);assert.equal((await shop.internal()).settings.revision,revision);
+ await assert.rejects(()=>importCatalogImages({...input,group:'chau'}),/nội dung khác/);
+ const id=result.ids[0];assert.equal((await product(id)).price,null);assert.equal((await product(id)).name,'');assert.ok(!(await shop.publicCatalog()).products.some(p=>result.ids.includes(p.id)));
+ let admin=await shop.adminCatalog();assert.equal(admin.review.incompleteProducts,2);assert.deepEqual(admin.products.find(p=>p.id===id)!.missing,['Tên sản phẩm','Giá vốn']);
+ await save('product',{...await product(id),name:'Hoa nhập sau'});assert.equal((await product(id)).price,null);assert.ok(!(await shop.publicCatalog()).products.some(p=>p.id===id));
+ await assert.rejects(async()=>shop.createQuote({items:[{productId:id,quantity:1}],revision:(await shop.internal()).settings.revision}),/ngừng nhận đặt/);
+ await save('product',{...await product(id),price:0});assert.ok((await shop.publicCatalog()).products.some(p=>p.id===id&&p.unitPrice===0));
+ await save('product',{...await product(id),active:false});await save('product',{...await product(id),name:'Hoa đã sửa nhưng giữ ẩn'});assert.ok(!(await shop.publicCatalog()).products.some(p=>p.id===id));
+ await save('product',{...await product(id),active:true});assert.equal((await shop.publicCatalog()).products.find(p=>p.id===id)!.name,'Hoa đã sửa nhưng giữ ẩn');
+ admin=await shop.adminCatalog();assert.equal(admin.review.incompleteProducts,1);
+ await shop.deleteCatalog({kind:'product',id,revision:admin.settings.revision});await importCatalogImages(input);assert.ok(!(await shop.internal()).products.some(p=>p.id===id),'Retry must not resurrect deleted items');
+});
+test('Mẫu thiếu cấu hình được lưu, tự hiện khi đủ thành phần; nháp không lọt sang nội bộ hoặc API tính giá',async t=>{
+ await temporary(t);const db=await database();await db.query('INSERT INTO migrations(version) VALUES(6) ON CONFLICT DO NOTHING');
+ const result=await importCatalogImages({requestId:'bulk-recipes-1',kind:'recipe',images:[{image:'https://example.test/preset.jpg'}]}),id=result.ids[0];
+ const get=async()=>(await shop.internal()).recipes.find(r=>r.id===id)!;
+ await save('recipe',{...await get(),name:'Mẫu bổ sung dần'});assert.ok(!(await shop.publicCatalog()).recipes.some(r=>r.id===id));assert.equal((await shop.adminCatalog()).review.incompleteRecipes,1);
+ const store=await postgres.open({db,requireImport:false});assert.ok(!(await store.read('templates.json')).items.some((r:any)=>r.id===id));
+ const p=await importCatalogImages({requestId:'bulk-draft-flower-1',kind:'product',group:'lan',images:[{image:'https://example.test/flower.jpg'}]}),flowerId=p.ids[0];
+ await save('recipe',{...await get(),items:[{productId:flowerId,quantity:2},{productId:'s6',quantity:1}]});assert.ok(!(await shop.publicCatalog()).recipes.some(r=>r.id===id));assert.ok(!(await store.read('catalog.json')).products.some((p:any)=>p.id===flowerId));
+ await save('product',{...await product(flowerId),name:'Hoa đủ thông tin',price:250000});assert.ok((await shop.publicCatalog()).recipes.some(r=>r.id===id&&r.available));assert.ok((await store.read('templates.json')).items.some((r:any)=>r.id===id));
+ const completed=await get();await save('recipe',{...completed,internalDetails:{steps:'',notes:'',verified:false,optionalProductIds:[flowerId]}});assert.ok((await shop.adminCatalog()).recipes.find(r=>r.id===id)!.missing.includes('Hoa chính bắt buộc cho sale'));assert.ok(!(await store.read('templates.json')).items.some((r:any)=>r.id===id));await save('recipe',completed);
+ await save('recipe',{...await get(),published:false,staffPublished:false});await save('recipe',{...await get(),subtitle:'Vẫn giữ ẩn khi bổ sung mô tả'});assert.ok(!(await shop.publicCatalog()).recipes.some(r=>r.id===id));assert.ok(!(await store.read('templates.json')).items.some((r:any)=>r.id===id));
+ const events=await shop.auditHistory({entity:'recipe',search:id});assert.ok(events.items.length>=1);
+});
+test('Ảnh trong sản phẩm nháp được giữ; nạp lỗi không tạo mục rỗng, không thay dữ liệu hoặc vượt phạm vi',async t=>{
+ await temporary(t);const db=await database(),photo=await storeCatalogImage(png);
+ await importCatalogImages({requestId:'draft-retained-image',kind:'product',group:'go',images:[{image:photo.url}]});
+ await db.query("UPDATE catalog_media SET last_reference_at=now()-interval '40 days'");await cleanupMedia();assert.ok(await readCatalogImage(photo.id));
+ const before=await shop.internal();assert.equal(productMissing(before.products.find(p=>p.img===photo.url)).includes('Đơn vị bán'),true);
+ for(const input of [{kind:'product',group:'invalid',images:[{image:photo.url}]},{kind:'recipe',images:[{image:photo.url},{image:'javascript:alert(1)'}]},{kind:'recipe',images:Array(51).fill({image:photo.url})},{kind:'product',group:'lan',images:[{image:'/api/catalog-media/'+'0'.repeat(64)}]}])await assert.rejects(()=>importCatalogImages({requestId:'invalid-import-'+Math.random().toString(36).slice(2),...input}));
+ const after=await shop.internal();assert.equal(after.products.length,before.products.length);assert.equal(after.recipes.length,before.recipes.length);assert.equal(after.settings.revision,before.settings.revision);
+});

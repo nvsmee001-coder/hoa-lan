@@ -116,6 +116,10 @@ async function open():Promise<Database>{
      await c.query('CREATE INDEX IF NOT EXISTS order_events_order_idx ON order_events(order_id,id)');
      await c.query('INSERT INTO migrations(version) VALUES(8)');
    }
+   if(!(await c.query('SELECT version FROM migrations WHERE version=9')).rows.length){
+     await c.query('CREATE TABLE IF NOT EXISTS catalog_imports(id text PRIMARY KEY,fingerprint text NOT NULL,result jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now())');
+     await c.query('INSERT INTO migrations(version) VALUES(9)');
+   }
  });}catch(e){await db.close();throw e;}return db;
 }
 export function database(){if(!global.shopDatabase)global.shopDatabase=open().catch(e=>{global.shopDatabase=undefined;throw e;});return global.shopDatabase;}

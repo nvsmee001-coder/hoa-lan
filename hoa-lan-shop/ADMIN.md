@@ -106,3 +106,22 @@ Nhập phương án hoàn thiện, thông tin giao hàng, giá chốt, phí giao
 Chuyển tab giữ các trường chưa lưu; nút Lưu thay đổi lưu cả yêu cầu. Nếu trường bắt buộc ở tab khác còn thiếu/sai, biểu mẫu chuyển đến tab đó để sửa. Ảnh đơn mới giữ trong snapshot lúc gửi. Đơn cũ khôi phục ảnh từ snapshot định giá nếu đã lưu; ảnh bổ sung từ danh mục hiện tại có nhãn phân biệt, không sửa giá hay cấu hình gốc.
 
 Trong **Giá hoàn thiện**, khối **Dung lượng ảnh trên VPS** hiển thị dung lượng/hạn mức riêng danh mục và khách. Ảnh danh mục đang dùng, ảnh trong đơn/báo giá cũ được giữ. Ảnh không còn tham chiếu có thời gian đệm 30 ngày trước khi dọn; chỉ ẩn sản phẩm không làm mất ảnh.
+
+## Nạp nhiều ảnh, bổ sung thông tin dần
+
+Trong **Sản phẩm & đế** hoặc **Mẫu chậu**, bấm **Nạp nhiều ảnh / link**. Chọn nhiều file hoặc dán nhiều link, mỗi dòng một link; có thể dùng cả hai trong một đợt, tối đa 50 ảnh. Với thành phần, chọn nhóm cho đợt nạp trước; vẫn đổi nhóm từng mục được sau này. Mỗi ảnh tạo một bản ghi có mã riêng, tên và giá chưa nhập được để trống, không lấy tên file làm tên sản phẩm.
+
+Mỗi mục nạp thành công được lưu ngay vào database. Nếu một ảnh lỗi, các mục đã xong vẫn còn; có thể thử lại riêng mục lỗi. Thử lại cùng yêu cầu sau khi mất mạng không tạo mục trùng. Bấm **Bổ sung thông tin** ngay trên ảnh vừa nạp để mở biên tập, hoặc quay lại tìm theo mã/tên file nguồn. Sau khi nạp, danh sách tự lọc các mục thiếu thông tin; vẫn phân trang 6 mục.
+
+| Loại | Thông tin tối thiểu để hiện | Có thể để trống |
+| --- | --- | --- |
+| Thành phần | Tên, nhóm, đơn vị bán, giá vốn hợp lệ; nếu có đế bắt buộc thì đế cũng đủ thông tin | Ảnh, mô tả, màu, kích thước |
+| Mẫu chậu | Tên, ít nhất một cành hoa chính, đúng một chậu/bình, số lượng hợp lệ và đủ dữ liệu của các thành phần/đế để tính giá | Ảnh, mô tả, dịp sử dụng, vị trí đặt, giá bán trọn mẫu |
+
+Hoa tự dùng đơn vị **cành**, chậu/đế dùng **cái**. Gỗ và decor nhập đơn vị thực tế. Giá **chưa nhập** khác với **0 đồng** đã chủ động nhập. Giá trọn mẫu để trống thì tính theo thành phần và công; không tạo sản phẩm miễn phí từ một ô giá trống.
+
+Admin vẫn lưu được khi thiếu dữ liệu tối thiểu. Nhãn **Thiếu thông tin cần thiết** liệt kê cụ thể; tổng quan có hai bộ đếm thành phần và mẫu thiếu thông tin, bấm để lọc đúng nhóm. Bộ lọc tình trạng cũng có **Thiếu thông tin cần thiết**. Dữ liệu này không lọt vào danh mục khách hoặc luồng chọn/tính giá nội bộ. Mẫu có thành phần thiếu thông tin cũng bị giữ lại, kể cả khi mẫu có giá trọn riêng.
+
+Ảnh nạp mới mặc định bật **tự hiển thị khi đủ thông tin**. Bổ sung đủ và bấm **Lưu thay đổi** thì hiện ngay, không cần bước duyệt. Nút **Tắt tự hiển thị / Ẩn khỏi trang khách** lưu trạng thái ẩn; các lần bổ sung sau vẫn giữ ẩn cho đến khi bật lại. Mẫu có công tắc riêng cho khách và sale. Thành phần dùng công tắc nhận đặt chung hiện có, tắt sẽ ẩn ở cả hai trang.
+
+Ảnh trong bản nháp hoặc mục tạm ẩn vẫn được giữ vì đã thuộc danh mục, không bị dọn sau 30 ngày như ảnh tải lên chưa gắn vào đâu. Nạp, bổ sung và đổi trạng thái hiển thị đều có lịch sử. Xóa mục vẫn giữ quy tắc bảo vệ liên kết và đơn cũ như trên.

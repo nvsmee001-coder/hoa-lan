@@ -129,3 +129,9 @@ Migration 8 thêm kho `catalog_media`, tách khỏi ảnh khách, mặc định 
 Báo giá/đơn mới lưu ảnh thành phần và ảnh mẫu trong snapshot; chỉnh ảnh sau này không đổi bản đã gửi. Đơn cũ có thể khôi phục ảnh đã ghi trong snapshot định giá; admin có thể xem thêm ảnh hiện tại khi snapshot thiếu, với nhãn rõ. Giá vốn và hướng dẫn nội bộ không được trả theo API khách.
 
 Chi tiết admin chia ba tab: thông tin khách; sản phẩm/ảnh/ý tưởng; tiến trình/báo giá/thanh toán/lịch sử. Chuyển tab giữ bản đang sửa, validation mở đúng tab khi có lỗi. Kho ảnh có dọn định kỳ và backup theo [DEPLOY.md](DEPLOY.md).
+
+## Danh mục bổ sung dần (migration 9)
+
+Admin nạp tối đa 50 file/link mỗi đợt, mỗi ảnh tạo ngay một thành phần hoặc mẫu có mã riêng. Tên và giá có thể chưa nhập (`price: null` khác với giá 0). Bản nháp được giữ trong PostgreSQL, có nhãn thiếu trường bắt buộc, bộ lọc và bộ đếm tổng quan. Đủ thông tin và bật công tắc thì hiện ngay; chủ động tắt thì tiếp tục giữ ẩn sau các lần sửa. Ảnh gắn vào bản nháp vẫn được giữ theo tham chiếu danh mục.
+
+Điều kiện tối thiểu dùng chung ở `lib/shared/catalog-readiness.cjs`; shop và adapter nội bộ cùng loại nháp khỏi chọn/tính tiền. API `admin/catalog/import` yêu cầu đăng nhập, có transaction và mã chống tạo trùng, ghi lịch sử từng mục. Migration 9 thêm `catalog_imports`, không cập nhật đè danh mục/đơn cũ. Chi tiết trường bắt buộc và thao tác ở [ADMIN.md](ADMIN.md).

@@ -184,3 +184,9 @@ Mặc định hai kho 256 MB, tổng 512 MB; cấu hình qua `CATALOG_MEDIA_LIMI
 Kiểm tra sau cập nhật: tải ảnh sản phẩm/mẫu trong admin → lưu → xem cùng ảnh tại hoalan và dathoa; mở yêu cầu thấy đúng ba tab, chuyển tab không mất sửa đổi; chốt đơn và đối chiếu lịch sử tiến trình. Chi tiết thao tác ở [ADMIN.md](hoa-lan-shop/ADMIN.md).
 
 Tài liệu công cụ: [PM2 ecosystem](https://pm2.keymetrics.io/docs/usage/application-declaration/), [PM2 startup/save](https://pm2.keymetrics.io/docs/usage/startup/).
+
+## 8. Nạp nhiều ảnh và sản phẩm chưa hoàn thiện (migration 9)
+
+Tiếp tục dùng `git pull --ff-only origin main && bash deploy/start-pm2.sh`; không sửa Nginx hay database dự án khác. Migration 9 thêm bảng chống tạo trùng khi nạp ảnh, cho phép tên/giá sản phẩm còn trống. Không reset dữ liệu và không tự gán giá 0 cho ảnh mới. Giữ backup database và media cùng đợt.
+
+Kiểm tra: admin nạp nhiều file/link → mỗi ảnh có mã, nhãn thiếu thông tin và xuất hiện trong bộ đếm tổng quan → lưu từng phần vẫn chưa hiện ở hai trang → bổ sung đủ dữ liệu thì hiện → bấm ẩn rồi sửa tiếp phải giữ ẩn. Mẫu cũng dùng luồng này; thành phần thiếu dữ liệu làm mẫu chưa đủ để bán. Hướng dẫn chi tiết ở [ADMIN.md](hoa-lan-shop/ADMIN.md). Ảnh của nháp vẫn thuộc danh mục và được giữ, không bị dọn như ảnh chưa sử dụng.

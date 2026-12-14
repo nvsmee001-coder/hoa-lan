@@ -2,8 +2,8 @@ export async function checkDirectTemplateSave({click,textClick,evaluate,input,wa
  await click('[data-admin-tab="recipe"]');await wait("!!document.querySelector('.admin-list button')");
  await evaluate("[...document.querySelectorAll('.admin-list button')].find(b=>b.textContent.includes('Hồ điệp mini')).click()");
  await wait("!!document.querySelector('[aria-label=\"Thành phần 2\"]')");assert.equal(await evaluate("!!document.querySelector('[name=reviewed],[name=priceConfirmed],[name=laborConfirmed]')"),false);
- await save();await click('[aria-label="Xóa thành phần 2"]');await evaluate("document.querySelector('form.admin-panel').requestSubmit()");await wait("!!document.querySelector('.editor-notice [role=alert]')");
- const notice=await evaluate("(()=>{const r=document.querySelector('.editor-notice').getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:innerHeight}})()");assert.ok(notice.top>=0&&notice.bottom<=notice.height,'Save error must be visible in editor');await screenshot('admin-template-error-visible.png');
+ await save();await click('[aria-label="Xóa thành phần 2"]');await save();await wait("!!document.querySelector('.catalog-readiness.incomplete')");assert.equal(await evaluate("(async()=>{const id=document.querySelector('[name=id]').value;const d=await(await fetch('/api/catalog')).json();return d.recipes.some(r=>r.id===id);})()"),false);
+ const notice=await evaluate("(()=>{const r=document.querySelector('.editor-notice').getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:innerHeight}})()");assert.ok(notice.top>=0&&notice.bottom<=notice.height,'Draft save notice must be visible in editor');await screenshot('admin-template-error-visible.png');
  await textClick('Thêm thành phần','form.admin-panel');await input('[aria-label="Thành phần 2"]','s6');await save();await screenshot('admin-template-direct-save.png');
 }
 export async function checkCompletion({click,textClick,evaluate,input,wait,screenshot,assert}){

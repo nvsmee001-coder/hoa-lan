@@ -46,3 +46,11 @@ File admin nằm trong `SHOP_MEDIA_DIR/catalog`, ảnh khách giữ ở `SHOP_ME
 Mỗi tiến trình shop lên lịch dọn sau lượt API khởi động đầu tiên khoảng một phút, rồi mỗi 24 giờ, không tạo thêm PM2/systemd. Ảnh khách chưa gửi: 24 giờ; đơn hoàn tất: 90 ngày; đơn hủy: 30 ngày; đơn đang xử lý: giữ. Giữ đơn, lịch sử và chú thích ngay cả khi ảnh hết hạn. Danh mục: chỉ dọn ảnh không còn được sản phẩm/mẫu/cẩm nang hoặc snapshot đơn/báo giá tham chiếu, có đệm 30 ngày; mỗi lượt dọn tối đa 500 ảnh mỗi kho.
 
 Theo chấp thuận của chủ dự án, sau triển khai thành công bộ cài giữ **hai backup triển khai đã xác minh mới nhất** và giữ bản có `legacy-json.tar.gz` ban đầu. Chỉ thư mục đúng mẫu timestamp bên trong `$HOME/backups/hoa-lan-common`, có `deployment-complete.json` của hoa-lan và `database.dump` mới được xoay vòng. Backup cũ chưa có marker, backup lỗi và thư mục lạ được giữ để đối chiếu; không xóa thư mục/symlink ngoài phạm vi này. Không có lệnh prune Docker hoặc PM2 dự án khác.
+
+## Migration 9: nạp hàng loạt và danh mục chưa đủ thông tin
+
+Cập nhật bằng cùng bộ cài PM2. Migration 9 chỉ thêm `catalog_imports` để thử lại đợt nạp không tạo trùng; không cập nhật đè sản phẩm, mẫu hoặc đơn cũ. Sản phẩm mới có thể lưu `price: null` và tên trống; đây là dữ liệu nháp hợp lệ, không phải giá 0. Không dùng code cũ không hiểu nháp để ghi lại danh mục sau khi đã nạp ảnh.
+
+Quy tắc dữ liệu tối thiểu dùng chung ở `lib/shared/catalog-readiness.cjs`; cả API shop và adapter PostgreSQL của bản nội bộ đều chặn nháp khỏi luồng bán/tính giá. Bổ sung đủ thông tin sẽ tự hiện nếu công tắc đang bật, công tắc tắt vẫn được giữ. Xem [ADMIN.md](ADMIN.md) để biết từng trường bắt buộc.
+
+Nạp file dùng kho ảnh, tối ưu và quota hiện tại; nạp link không tải bản sao về VPS. Ảnh gắn vào sản phẩm/mẫu chưa hoàn thiện được giữ theo tham chiếu danh mục. API nạp metadata yêu cầu đăng nhập, tối đa 50 mục/lượt, có khóa transaction, mã chống tạo trùng và lịch sử từng mục. Không thêm dịch vụ, port, volume, Nginx hoặc tài khoản mới.
