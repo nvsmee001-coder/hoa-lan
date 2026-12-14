@@ -39,7 +39,7 @@ async function open({connectionString=process.env.DATABASE_URL,db,requireImport=
   const readDocument=async name=>{
     if(name==='catalog.json')return db.transaction(c=>catalog(c,true));
     if(name==='quotes.json')return(await db.query("SELECT data FROM internal_quotes ORDER BY (data->>'ts')::bigint DESC,id DESC")).rows.map(r=>r.data);
-    if(name==='templates.json'&&centralAdmin){const d=await catalog(db);return {revision:d.revision,updatedAt:d.updatedAt,items:d.recipes.map(r=>staffTemplate(r,d.customerOrigin))};}
+    if(name==='templates.json'&&centralAdmin){const d=await catalog(db);return {revision:d.revision,updatedAt:d.updatedAt,items:d.recipes.map(r=>staffTemplate(r,d.customerOrigin,d.products))};}
     const row=(await db.query('SELECT data FROM internal_documents WHERE name=$1',[name])).rows[0];if(!row)throw Object.assign(new Error('Missing document'),{code:'ENOENT'});return row.data;
   };
   async function writeDocument(name,value){

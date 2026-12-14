@@ -1,3 +1,4 @@
+import type {FlowerColor} from './shared/flower-colors.cjs';
 export const groups=['lan','chau','go','decor','base','tt'] as const;
 export type Group=typeof groups[number];
 export const customerGroups=['chau','lan','go','decor'] as const;
@@ -5,7 +6,7 @@ export type CustomerGroup=typeof customerGroups[number];
 export const groupNames:Record<Group,string>={lan:'Hoa lan',chau:'Chậu / bình',go:'Gỗ / lũa',decor:'Cây lá phụ & decor',base:'Đế chậu',tt:'Lưu trữ · đã gộp công'};
 export const decorKinds={foliage:'Cây / lá phụ',grass:'Cỏ',flower:'Hoa phụ',bamboo:'Trúc',detail:'Chi tiết decor',other:'Khác'} as const;
 export type DecorKind=keyof typeof decorKinds;
-export type Product={id:string;f:Group;name:string;price:number;unit:string;img:string;description:string;color:string;size:string;active:boolean;priceConfirmed:boolean;decorKind?:DecorKind;legacyPricing?:{unit:string;price:number;name:string}};
+export type Product={id:string;f:Group;name:string;price:number;unit:string;img:string;description:string;color:string;flowerColors?:FlowerColor[];size:string;active:boolean;priceConfirmed:boolean;decorKind?:DecorKind;legacyPricing?:{unit:string;price:number;name:string}};
 export type PotBaseRule={potId:string;baseId:string;pricing:'included'|'separate'};
 export type LaborMode='canh'|'goi';
 export const paymentMethods={discuss:'Thống nhất với cửa hàng',bank_transfer:'Chuyển khoản',cash_on_delivery:'Thanh toán khi nhận chậu'} as const;
@@ -22,8 +23,8 @@ export type Guide={id:string;title:string;summary:string;body:string;source:stri
 export const guideCategories={'nhan-biet':'Nhận biết','cham-soc':'Chăm sóc','ky-thuat':'Kỹ thuật ghép chậu','phoi-mau':'Phối màu','tu-van':'Tư vấn khách','phong-thuy':'Phong thủy / quan niệm'};
 export type InternalGuide={id:string;title:string;summary:string;body:string;category:keyof typeof guideCategories;status:'draft'|'published';img:string;sources:string[];updatedAt:number};
 export type PublicBase={id:string;name:string;img:string;included:boolean;unitPrice:number|null;available:boolean};
-export type PublicProduct=Pick<Product,'id'|'f'|'name'|'unit'|'img'|'description'|'color'|'size'|'decorKind'>&{unitPrice:number|null;available:boolean;unavailableReason?:string;requiredBase?:PublicBase};
-export type PublicRecipe=Omit<Recipe,'laborMode'|'reviewed'|'legacyItems'|'salePrice'|'staffPublished'|'internalDetails'> & {price:number|null;branchCount:number;available:boolean;pricingMode?:'bundle'|'components'};
+export type PublicProduct=Pick<Product,'id'|'f'|'name'|'unit'|'img'|'description'|'color'|'flowerColors'|'size'|'decorKind'>&{unitPrice:number|null;available:boolean;unavailableReason?:string;requiredBase?:PublicBase};
+export type PublicRecipe=Omit<Recipe,'laborMode'|'reviewed'|'legacyItems'|'salePrice'|'staffPublished'|'internalDetails'> & {price:number|null;branchCount:number;available:boolean;pricingMode?:'bundle'|'components';flowerColors?:FlowerColor[];colorComplete?:boolean};
 export type Catalog={products:PublicProduct[];recipes:PublicRecipe[];shop:Pick<Settings,'shopName'|'tagline'|'phone'|'revision'|'paymentMethods'|'paymentInstructions'>&{acceptingRequests:boolean}};
 export type QuoteItem={productId:string;name:string;quantity:number;unit:string;group:Group;unitPrice:number;lineTotal:number;automatic?:boolean;includedInPot?:boolean};
 export type RecipePriceSummary={recipeId:string;name:string;basePrice:number;adjustment:number;modified:boolean};

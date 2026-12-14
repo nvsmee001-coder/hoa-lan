@@ -91,3 +91,17 @@ Lệnh cuối cần Chrome và dùng database/máy chủ tạm riêng. Ảnh ki�
 Ảnh minh họa không thay đổi tự động theo từng lựa chọn. Giá mẫu dựa trên cấu hình mặc định hợp lệ. Khi hết kết quả lọc, hệ thống không tự nâng ngân sách hay đổi điều kiện của khách.
 
 Migration 5 tạo bảng nội bộ và marker nhập JSON một lần. Hai app dùng chung danh mục và giá; xem hướng dẫn triển khai ở gốc repo.
+
+## Màu hoa, bản chọn và danh sách yêu cầu
+
+Trong admin, vào **Hoa lan → chọn sản phẩm → Màu hoa dùng để lọc** để gắn màu thực tế. Có thể chọn nhiều màu cho một cành phối màu. Màu có cấu trúc lưu trong `products.data.flowerColors`; trường mô tả `color` cũ vẫn giữ. Dữ liệu cũ chỉ được chuẩn hóa từ trường màu đã nhập rõ ràng (ví dụ `trắng`, `TRẮNG, tím`), không suy đoán từ tên hay ảnh. Các mô tả chưa xác định vẫn để chưa phân loại.
+
+Màu của mẫu lấy từ hoa chính trong thành phần hiện tại, bỏ qua màu chậu/decor và ghi chú màu mẫu cũ. Admin xem màu mẫu tự cập nhật khi đổi hoa hoặc sửa màu sản phẩm. Khách chọn nhiều màu có hai cách lọc: **có đủ các màu** (mặc định) hoặc **có ít nhất một màu**. Mẫu chưa gắn màu vẫn hiện khi không lọc màu. Đổi màu trong cấu hình nghĩa là đổi sang sản phẩm hoa khác; nút **Đổi hoa / màu** giữ nguyên số cành và tính lại chênh lệch theo quy tắc giá mẫu.
+
+Yêu cầu đặt chậu và mẫu được công bố phải có đúng một chậu và ít nhất một cành hoa chính. Bản đang tự thiết kế có thể chưa đủ thành phần, nhưng chưa gửi được yêu cầu. Chuyển từ mẫu sang tự thiết kế giữ thành phần đang chọn, bỏ ưu đãi riêng của mẫu và dùng công thức tự thiết kế. **Tạo chậu mới** xóa thành phần sau khi xác nhận.
+
+Bản chọn lưu trong trình duyệt tối đa 7 ngày, gồm mã thành phần/số lượng/mẫu nguồn và bộ lọc; không lưu giá hoặc báo giá để tái sử dụng. F5 tính giá lại từ server. Thông tin liên hệ lưu riêng trong phiên tab, tối đa 24 giờ; không lưu đồng ý liên hệ. Gửi thành công sẽ xóa cả hai bản nháp. Mẫu/sản phẩm đã ngừng bán không tự bị thay bằng sản phẩm khác khi khôi phục.
+
+Danh sách yêu cầu trong admin tìm kiếm/lọc tại database, 6 đơn mỗi trang, truy cập được cả đơn cũ ngoài 500 yêu cầu mới nhất. Đơn hoàn tất chuyển sang nhóm Hoàn tất và vẫn giữ snapshot giá/thành phần lúc gửi. Lọc ngân sách nhanh dùng mốc trên không bao gồm (ví dụ dưới 1 triệu); ô mức tối đa nhập tay bao gồm chính mức giá đó.
+
+Bản sửa này không cần tạo database, đổi volume hoặc cấu hình lại Nginx. Cập nhật bằng bộ cài PM2 ở gốc repo như hướng dẫn triển khai hiện tại.

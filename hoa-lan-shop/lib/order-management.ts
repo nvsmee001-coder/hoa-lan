@@ -4,7 +4,28 @@ import {recordAudit} from './audit';
 import {customerData} from './customer';
 import {statuses,statusNames,orderTransitions,paymentStatuses,type Status} from './types';
 
-export async function adminOrders(){return(await(await database()).query('SELECT id,code,status,customer,snapshot,pricing_snapshot,confirmed_total,delivery_fee,staff_note,confirmation_note,payment_status,payment_note,completed_at,created_at,updated_at FROM orders ORDER BY created_at DESC LIMIT 500')).rows;}
+const orderColumns='id,code,status,customer,snapshot,pricing_snapshot,confirmed_total,delivery_fee,staff_note,confirmation_note,payment_status,payment_note,completed_at,created_at,updated_at';
+export async function adminOrder(id:string){const row=(await(await database()).query<Record<string,any>>('SELECT '+orderColumns+' FROM orders WHERE id=$1',[id])).rows[0];if(!row)fail('Không tìm thấy yêu cầu.',404);return row;}
+type OrdersPage={items:Record<string,any>[];total:number;page:number;pageSize:number};
+export function adminOrders():Promise<Record<string,any>[]>;
+export function adminOrders(input:Record<string,unknown>):Promise<OrdersPage>;
+export async function adminOrders(input?:Record<string,unknown>){
+ const db=await database();if(!input)return(await db.query<Record<string,any>>('SELECT '+orderColumns+' FROM orders ORDER BY created_at DESC,id DESC LIMIT 500')).rows;
+ const search=clean(input.search??'','Tìm kiếm',200,false),scope=String(input.scope||'open'),status=String(input.status||'');
+ if(!['open','all','completed','cancelled'].includes(scope)||status&&!statuses.includes(status as Status))fail('Bộ lọc yêu cầu không hợp lệ.');
+ const values:unknown[]=[],where:string[]=[];
+ if(scope==='open')where.push("status NOT IN ('completed','cancelled')");else if(scope!=='all'){values.push(scope);where.push('status=$'+values.length);}
+ if(status){values.push(status);where.push('status=$'+values.length);}
+ if(search){values.push('%'+search.replace(/[!%_]/g,'!$&')+'%');where.push("(code||' '||id||' '||customer::text) ILIKE $"+values.length+" ESCAPE '!'");}
+ const condition=where.length?' WHERE '+where.join(' AND '):'';
+ return db.transaction(async c=>{
+ const total=Number((await c.query<{total:number}>('SELECT count(*) AS total FROM orders'+condition,values)).rows[0].total);
+ const requested=Number(input.page);if(!Number.isSafeInteger(requested)||requested<1)fail('Trang không hợp lệ.');
+ const page=Math.min(requested,Math.max(1,Math.ceil(total/6)));
+ const items=(await c.query<Record<string,any>>('SELECT '+orderColumns+' FROM orders'+condition+' ORDER BY created_at DESC,id DESC LIMIT 6 OFFSET $'+(values.length+1),[...values,(page-1)*6])).rows;
+ return {items,total,page,pageSize:6};
+ });
+}
 
 export async function updateOrder(id:string,input:Record<string,unknown>){
  return(await database()).transaction(async c=>{

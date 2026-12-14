@@ -7,6 +7,7 @@ import {groups,decorKinds,paymentMethods,type Product,type Recipe,type Settings,
 import {recordAudit} from './audit';
 import {priceRecipe} from './recipe-pricing';
 import {customerGroups,type RecipeCustomization} from './types';
+import {productFlowerColors,normalizeFlowerColors} from './colors';
 
 export async function internal(c?:Connection){
  const db=c||await database();const [p,r,s,g,b]=await Promise.all([db.query<{data:Product}>("SELECT data FROM products WHERE NOT (data ? 'deletedAt') ORDER BY id"),db.query<{data:Recipe}>("SELECT data FROM recipes WHERE NOT (data ? 'deletedAt') ORDER BY id"),db.query<{data:Settings}>('SELECT data FROM settings WHERE id=1'),db.query<{data:Guide}>('SELECT data FROM guides ORDER BY id'),db.query<{pot_id:string;base_id:string;pricing:PotBaseRule['pricing']}>('SELECT pot_id,base_id,pricing FROM pot_base_rules ORDER BY pot_id')]);
@@ -55,6 +56,10 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
   const old=d.products.find(p=>p.id===id);if(d.baseRules.some(r=>r.baseId===id)&&v.f!=='base')fail('Đế đang được chậu sử dụng. Hãy bỏ liên kết đế trước khi đổi nhóm.');
   const p:Product={id,f:v.f,name:clean(v.name,'Tên sản phẩm'),price:amount(v.price,'Đơn giá vốn'),unit:v.f==='lan'?'cành':['chau','base'].includes(v.f)?'cái':clean(v.unit,'Đơn vị',30),img:imageUrl(v.img),description:clean(v.description??'','Mô tả',2000,false),color:clean(v.color??'','Màu sắc',80,false),size:clean(v.size??'','Quy cách',150,false),active:v.f!=='tt'&&v.active===true,priceConfirmed:v.priceConfirmed===true,...(old?.legacyPricing?{legacyPricing:old.legacyPricing}:{})};
  p.priceConfirmed=true;
+ if(p.f==='lan'){
+  if(v.flowerColors!==undefined&&(!Array.isArray(v.flowerColors)||normalizeFlowerColors(v.flowerColors).length!==v.flowerColors.length))fail('Chọn màu hoa từ danh sách chuẩn, không nhập màu trùng hoặc không hợp lệ.');
+  p.flowerColors=v.flowerColors===undefined?productFlowerColors({...p,...(old?.flowerColors?{flowerColors:old.flowerColors}:{})}):normalizeFlowerColors(v.flowerColors);
+ }
  if(!old&&(await c.query('SELECT id FROM products WHERE id=$1',[id])).rows.length)fail('Mã sản phẩm đã được dùng trong lịch sử. Hãy dùng mã mới.');
  if(p.f==='decor'){if(!Object.hasOwn(decorKinds,v.decorKind))fail('Chọn loại cây lá / decor.');p.decorKind=v.decorKind;}
   await c.query('INSERT INTO products(id,data) VALUES($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data',[id,JSON.stringify(p)]);

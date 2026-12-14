@@ -1,0 +1,12 @@
+.flower-color-editor{margin:16px 0;padding:18px;border:1px solid #dce5d7;border-radius:8px;background:#f7f9f4;min-width:0}
+.flower-color-editor legend,.flower-color-editor h3{font-size:15px;font-weight:600;margin:0}
+.flower-color-editor p,.flower-color-editor small,.flower-builder-filter small{font-size:13px;color:#647365;line-height:1.6}
+.flower-color-editor .color-options{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.flower-color-editor .color-options label{display:flex;align-items:center;gap:7px;padding:8px 10px;background:white;border:1px solid #dce5d7;border-radius:6px;margin:0}
+.flower-color-editor input[type=checkbox]{width:16px;height:16px;min-height:0;margin:0}
+.swatch{display:inline-block;width:15px;height:15px;border:1px solid #c2c9bc;border-radius:50%;flex-shrink:0}
+.flower-builder-filter{display:flex;align-items:center;gap:20px;padding:0 24px 18px;flex-wrap:wrap}
+.flower-builder-filter label{display:flex;align-items:center;gap:10px;font-size:14px}
+.flower-builder-filter select{min-width:150px;padding:9px;border:1px solid #dce5d7;border-radius:5px;background:#fff}
+.replacement-banner{margin:0 24px 20px;padding:15px 18px;background:#edf3e9;border:1px solid #bcccb3;border-radius:7px;font-size:14px}
+.replacement-banner p{margin:0 0 7px}.swap-flower{font-size:12px;margin-top:9px;text-align:left}

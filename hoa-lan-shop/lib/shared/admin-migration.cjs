@@ -1,4 +1,5 @@
 'use strict';
+const {recipeFlowerColors,colorLabel}=require('./flower-colors.cjs');
 const canonicalItems=items=>JSON.stringify(items.map(i=>({productId:i.productId,quantity:i.quantity??i.qty})).sort((a,b)=>a.productId.localeCompare(b.productId)));
 async function unifyAdminData(c){
  if((await c.query('SELECT version FROM migrations WHERE version=6')).rows.length)return false;
@@ -22,7 +23,7 @@ async function unifyAdminData(c){
  await c.query('INSERT INTO migrations(version) VALUES(6)');
  return true;
 }
-function staffTemplate(r,origin){
- return {id:r.id,name:r.name,description:r.subtitle||'',occasion:r.occasion||'',colors:r.colors||'',img:r.image?.startsWith('/images/')?origin+r.image:r.image||'',status:(r.staffPublished??r.published)?'published':'draft',updatedAt:0,verified:!!r.internalDetails?.verified,steps:r.internalDetails?.steps||'',notes:r.internalDetails?.notes||'',laborMode:r.laborMode,lines:r.items.map(i=>({productId:i.productId,qty:i.quantity,required:!r.internalDetails?.optionalProductIds?.includes(i.productId)}))};
+function staffTemplate(r,origin,products){
+ return {id:r.id,name:r.name,description:r.subtitle||'',occasion:r.occasion||'',colors:colorLabel(recipeFlowerColors(r,products).ids),img:r.image?.startsWith('/images/')?origin+r.image:r.image||'',status:(r.staffPublished??r.published)?'published':'draft',updatedAt:0,verified:!!r.internalDetails?.verified,steps:r.internalDetails?.steps||'',notes:r.internalDetails?.notes||'',laborMode:r.laborMode,lines:r.items.map(i=>({productId:i.productId,qty:i.quantity,required:!r.internalDetails?.optionalProductIds?.includes(i.productId)}))};
 }
 module.exports={unifyAdminData,staffTemplate};

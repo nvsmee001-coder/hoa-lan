@@ -26,7 +26,8 @@ async function handle(req:NextRequest){try{
  if(route==='admin/catalog'&&method==='PUT')return json(await shop.saveCatalog(input));
  if(route==='admin/catalog'&&method==='DELETE')return json(await shop.deleteCatalog(input));
  if(route==='admin/history'&&method==='GET')return json(await shop.auditHistory(Object.fromEntries(req.nextUrl.searchParams)));
- if(route==='admin/orders'&&method==='GET')return json(await shop.adminOrders());
+ if(route==='admin/orders'&&method==='GET')return json(req.nextUrl.searchParams.has('page')?await shop.adminOrders(Object.fromEntries(req.nextUrl.searchParams)):await shop.adminOrders());
+ if(route.startsWith('admin/orders/')&&method==='GET')return json(await shop.adminOrder(route.slice(13)));
  if(route.startsWith('admin/orders/')&&method==='PUT')return json(await shop.updateOrder(route.slice(13),input));
  if(route==='admin/password'&&method==='PUT'){await shop.changePassword(input.currentPassword,input.newPassword,token!);return json({ok:true});}
  throw new shop.ShopError('Không tìm thấy đường dẫn.',404);

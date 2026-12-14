@@ -25,7 +25,7 @@ export async function checkRecipePricing({call,evaluate,wait,click,textClick,inp
  await call('Page.navigate',{url:base+'/#mau-chau'});await wait("!!document.querySelector('[aria-label=\"Tìm mẫu\"]')");await input('[aria-label="Tìm mẫu"]','Mẫu giá trọn kiểm tra');await wait("document.querySelectorAll('.catalog-grid .product-card').length===1");await click('.catalog-grid .title-button');await wait("!!document.querySelector('.product-modal')");await textClick('Chọn mẫu và tùy chỉnh','.product-modal');
  await wait("document.querySelector('.summary-total strong').textContent==='2.000.000 ₫'");
  assert.ok(await evaluate("document.querySelector('[data-recipe-pricing]').textContent.includes('Giá mẫu')"));
- await click('.builder-tabs [data-group="lan"]');await input('[aria-label="Tìm thành phần"]','Lan cùng giá B');await wait("document.querySelectorAll('.option-grid .option-card').length===1");await click('[aria-label="Thêm Lan cùng giá B"]');await input('[aria-label="Số lượng Lan cùng giá B"]','10');await click('[aria-label="Bỏ Lan gốc A"]');
+ await click('.builder-tabs [data-group="lan"]');await click('.swap-flower');await input('[aria-label="Tìm thành phần"]','Lan cùng giá B');await wait("document.querySelectorAll('.option-grid .option-card').length===1");await textClick('Đổi sang loại này · 10 cành','.photo-product-action');
  await wait("!document.querySelector('.summary [role=alert]')&&document.querySelector('.summary-total strong').textContent==='2.000.000 ₫'");
  await screenshot('bundle-same-price-swap.png');
  await click('.builder-tabs [data-group="go"]');assert.ok(await evaluate("!!document.querySelector('.recipe-locked-note')"));

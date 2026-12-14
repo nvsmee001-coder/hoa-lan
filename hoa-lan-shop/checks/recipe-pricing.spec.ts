@@ -49,7 +49,7 @@ test('Giới hạn mẫu được kiểm tra tại server; không ép giá âm v
  assert.throws(()=>priceRecipe([{productId:'flower-a',quantity:13},{productId:'pot',quantity:1}],bounded,d),/tối đa 12/);
  assert.throws(()=>priceRecipe([{productId:'flower-cheap',quantity:10},{productId:'pot',quantity:1}],bounded,d),/thấp hơn mức tối thiểu/);
  assert.throws(()=>priceRecipe(items,{...bounded,customization:{...bounded.customization,minPrice:2000001}},d),/không được cao hơn/);
- assert.throws(()=>priceRecipe([{productId:'pot',quantity:1}],{...recipe,salePrice:1},d),/không áp dụng được/);
+ assert.throws(()=>priceRecipe([{productId:'pot',quantity:1}],{...recipe,salePrice:1},d),/ít nhất một cành hoa chính/);
  assert.throws(()=>priceRecipe([{productId:'flower-a',quantity:10}],recipe,d),/chọn một chậu/);
  assert.equal(priceRecipe(items,{...bounded,customization:{...bounded.customization,allowedGroups:[]}},d).total,2000000);
 });

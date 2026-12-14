@@ -15,6 +15,7 @@ export function configure(input:unknown,products:Product[],rules:PotBaseRule[],r
  const pots=choices.filter(i=>products.find(p=>p.id===i.productId)!.f==='chau');
  if(pots.length>1||pots.some(i=>i.quantity!==1))fail('Mỗi chậu lan chỉ chọn một chậu / bình, số lượng 1.');
  if(requirePot&&!pots.length)fail('Hãy chọn một chậu trước khi gửi yêu cầu.');
+ if(requirePot&&!choices.some(i=>products.find(p=>p.id===i.productId)!.f==='lan'))fail('Chậu lan cần ít nhất một cành hoa chính.');
  const rule=pots.length?rules.find(r=>r.potId===pots[0].productId):undefined;
  const supplied=choices.filter(i=>products.find(p=>p.id===i.productId)!.f==='base');
  if(supplied.some(i=>!rule||i.productId!==rule.baseId||i.quantity!==1))fail('Đế không phù hợp với chậu đã chọn.');

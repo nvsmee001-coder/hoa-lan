@@ -3,6 +3,7 @@
  const groups=['chau','lan','go','decor'];
  const signature=items=>JSON.stringify([...items].sort((a,b)=>a.productId.localeCompare(b.productId)));
  function applyRecipePrice(current,baseline,recipe,products,stop=message=>{throw new Error(message);}){
+  if(current.branchCount<1||baseline.branchCount<1)stop('Mẫu chậu cần ít nhất một cành hoa chính để áp dụng giá mẫu.');
   const policy=recipe.customization;
   if(policy){
    const groupOf=id=>products.find(p=>p.id===id).f;

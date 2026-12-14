@@ -7,7 +7,7 @@ import {customerData} from './customer';
 import {recordAudit} from './audit';
 import {statuses,type Status,type Choice,type PublicQuote,type LaborMode} from './types';
 export {ShopError,clean,amount} from './errors';
-export {adminOrders,updateOrder} from './order-management';
+export {adminOrder,adminOrders,updateOrder} from './order-management';
 export {auditHistory} from './audit';
 export {internalGuides,saveInternalGuide,internalQuotes,deleteInternalQuote} from './internal-admin';
 export {internal,calculate,validateCustomerPot,publicCatalog,adminCatalog,createQuote,saveCatalog,deleteCatalog} from './shop-catalog';
