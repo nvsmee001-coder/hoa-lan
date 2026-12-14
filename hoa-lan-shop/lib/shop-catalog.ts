@@ -8,6 +8,7 @@ import {recordAudit} from './audit';
 import {priceRecipe} from './recipe-pricing';
 import {customerGroups,type RecipeCustomization} from './types';
 import {productFlowerColors,normalizeFlowerColors} from './colors';
+import {validPhone} from './contact-validation';
 
 export async function internal(c?:Connection){
  const db=c||await database();const [p,r,s,g,b]=await Promise.all([db.query<{data:Product}>("SELECT data FROM products WHERE NOT (data ? 'deletedAt') ORDER BY id"),db.query<{data:Recipe}>("SELECT data FROM recipes WHERE NOT (data ? 'deletedAt') ORDER BY id"),db.query<{data:Settings}>('SELECT data FROM settings WHERE id=1'),db.query<{data:Guide}>('SELECT data FROM guides ORDER BY id'),db.query<{pot_id:string;base_id:string;pricing:PotBaseRule['pricing']}>('SELECT pot_id,base_id,pricing FROM pot_base_rules ORDER BY pot_id')]);
@@ -47,6 +48,7 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
   const next:Settings={...d.settings,shopName:clean(v.shopName,'Tên cửa hàng',100),tagline:clean(v.tagline??'','Lời giới thiệu',200,false),phone:clean(v.phone??'','Điện thoại',30,false),markup:decimal(v.markup,'Tỷ lệ cộng',1000),laborPerBranch:amount(v.laborPerBranch,'Công hoàn thiện mỗi cành'),laborPackage:amount(v.laborPackage,'Công trọn gói'),defaultLaborMode:v.defaultLaborMode,laborConfirmed:v.laborConfirmed===true,round:amount(v.round,'Bước làm tròn',1e7),quoteMinutes:amount(v.quoteMinutes,'Thời hạn giá',1440),revision:d.settings.revision+1,sharedUpdatedAt:Date.now()};
  if(!next.quoteMinutes)fail('Thời hạn giá phải lớn hơn 0.');
  next.laborConfirmed=true;
+ next.zaloPhone=clean(v.zaloPhone??d.settings.zaloPhone??'','Số Zalo cửa hàng',30,false);if(next.zaloPhone&&!validPhone(next.zaloPhone))fail('Số Zalo cần từ 8 đến 15 chữ số.');next.contactHours=clean(v.contactHours??d.settings.contactHours??'','Giờ tư vấn',200,false);
  const methods=v.paymentMethods??d.settings.paymentMethods??['discuss','bank_transfer','cash_on_delivery'];
  if(!Array.isArray(methods)||!methods.length||methods.some(m=>typeof m!=='string'||!Object.hasOwn(paymentMethods,m)))fail('Chọn ít nhất một phương thức thanh toán hợp lệ.');
  next.paymentMethods=[...new Set(methods)] as Settings['paymentMethods'];next.paymentInstructions=clean(v.paymentInstructions??d.settings.paymentInstructions??'','Hướng dẫn thanh toán',2000,false);

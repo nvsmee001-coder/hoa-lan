@@ -36,6 +36,7 @@ test('Giữ bản chọn không giữ giá, hết hạn bản nháp và ranh gi�
  const draft={items:[{productId:'white',quantity:3}],sourceId:'test',sourceName:'Mẫu',budget:'1000000',step:1,summaryTab:'lan',view:'checkout'};
  const raw=writeCart(draft,1000),restored=readCart(raw,2000)!;assert.deepEqual(restored.items,draft.items);assert.equal(restored.view,'checkout');assert.equal(restored.sourceId,'test');assert.equal('total' in restored,false);assert.equal('quoteId' in restored,false);
  assert.equal(readCart(raw,1000+8*86400000),null);assert.equal(readCart('{bad'),null);assert.equal(readCart(writeCart({...draft,items:[{productId:'white',quantity:-1}]}),Date.now()),null);
+ assert.deepEqual(readCart(writeCart({...draft,ownedGroups:['chau','lan']}))!.ownedGroups,['chau','lan']);
  const contact=writeContact({phone:'0901234567',email:'a@example.test',consent:'on',quoteId:'secret'},1000);assert.deepEqual(readContact(contact,2000),{phone:'0901234567',email:'a@example.test'});assert.deepEqual(readContact(contact,1000+2*86400000),{});
  assert.equal(matchesBudget(1000000,'0','1000000',true),false);assert.equal(matchesBudget(999999,'0','1000000',true),true);assert.equal(matchesBudget(1000000,'1000000','2000000',true),true);assert.equal(matchesBudget(2000000,'1000000','2000000',true),false);assert.equal(matchesBudget(1000000,'','1000000'),true);assert.equal(matchesBudget(null,'','1000000'),false);
 });

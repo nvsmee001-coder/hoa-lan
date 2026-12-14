@@ -2,12 +2,13 @@ import {runCommerceFlow} from './browser-commerce-flow.mjs';
 import {checkRecipePricing} from './browser-recipe-flow.mjs';
 import {checkUnifiedAdmin} from './browser-unified-flow.mjs';
 import {checkLogicCorrections} from './browser-logic-flow.mjs';
+import {checkCustomerJourney} from './browser-journey-flow.mjs';
 import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import {spawn} from 'node:child_process';import {once} from 'node:events';import http from 'node:http';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'shop-browser-'));const probe=http.createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');const port=probe.address().port;await new Promise(r=>probe.close(r));
 const internalProbe=http.createServer();internalProbe.listen(0,'127.0.0.1');await once(internalProbe,'listening');const internalPort=internalProbe.address().port;await new Promise(r=>internalProbe.close(r));
 const unified=process.env.UNIFIED_ADMIN_SMOKE==='1';
-const server=spawn(process.execPath,unified?['--import','tsx','scripts/browser-unified-server.ts',String(port),String(internalPort)]:[path.join(root,'node_modules/next/dist/bin/next'),'start','--hostname','127.0.0.1','--port',String(port)],{cwd:root,env:{...process.env,DATABASE_URL:'',NODE_ENV:'production',ALLOW_LOCAL_DB:'1',SHOP_DB_DIR:path.join(tmp,'db'),ADMIN_INITIAL_PASSWORD:'preview-1111',...(unified?{BROWSER_FIXTURE_SERVER:'1',BROWSER_FIXTURE_DIR:tmp,SHOP_ORIGIN:'http://127.0.0.1:'+port}:{})},windowsHide:true,stdio:['ignore','pipe','pipe']});let logs='';server.stdout.on('data',x=>logs+=x);server.stderr.on('data',x=>logs+=x);
+const server=spawn(process.execPath,unified?['--import','tsx','scripts/browser-unified-server.ts',String(port),String(internalPort)]:[path.join(root,'node_modules/next/dist/bin/next'),'start','--hostname','127.0.0.1','--port',String(port)],{cwd:root,env:{...process.env,DATABASE_URL:'',NODE_ENV:'production',ALLOW_LOCAL_DB:'1',SHOP_DB_DIR:path.join(tmp,'db'),SHOP_MEDIA_DIR:path.join(tmp,'media'),ADMIN_INITIAL_PASSWORD:'preview-1111',...(unified?{BROWSER_FIXTURE_SERVER:'1',BROWSER_FIXTURE_DIR:tmp,SHOP_ORIGIN:'http://127.0.0.1:'+port}:{})},windowsHide:true,stdio:['ignore','pipe','pipe']});let logs='';server.stdout.on('data',x=>logs+=x);server.stderr.on('data',x=>logs+=x);
 let browser,socket;const errors=[];const base='http://127.0.0.1:'+port;
 try{
  for(let i=0;i<100;i++){try{if((await fetch(base)).ok)break;}catch{}if(i===99)throw new Error(logs);await delay(200);}
@@ -27,6 +28,7 @@ try{
  Object.assign(outcomes,await checkRecipePricing({call,evaluate,wait,click,textClick,input,screenshot,base,assert}));
  if(unified)Object.assign(outcomes,await checkUnifiedAdmin({call,evaluate,wait,click,textClick,input,screenshot,base,internalBase:'http://127.0.0.1:'+internalPort,assert}));
  Object.assign(outcomes,await checkLogicCorrections({call,evaluate,wait,click,textClick,input,screenshot,base,assert}));
+ Object.assign(outcomes,await checkCustomerJourney({call,evaluate,wait,click,textClick,input,screenshot,base,assert}));
  assert.deepEqual(errors,[]);console.log(JSON.stringify({...outcomes,screenshots:'artifacts/'},null,2));await call('Browser.close').catch(()=>{});
 }finally{
  socket?.close();if(browser&&browser.exitCode===null)browser.kill();if(server.exitCode===null)server.kill();await delay(1200);

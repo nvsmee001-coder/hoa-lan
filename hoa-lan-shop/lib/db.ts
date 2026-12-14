@@ -103,6 +103,14 @@ async function open():Promise<Database>{
      await c.query('INSERT INTO migrations(version) VALUES(5)');
    }
    await unifyAdminData(c);
+   if(!(await c.query('SELECT version FROM migrations WHERE version=7')).rows.length){
+     await c.query("ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_kind text NOT NULL DEFAULT 'priced' CHECK(request_kind IN ('priced','consultation'))");
+     await c.query("ALTER TABLE orders ADD COLUMN IF NOT EXISTS brief jsonb NOT NULL DEFAULT '{}'::jsonb");
+     await c.query("ALTER TABLE orders ADD COLUMN IF NOT EXISTS proposal jsonb NOT NULL DEFAULT '{}'::jsonb");
+     await c.query('CREATE TABLE IF NOT EXISTS customer_media(id text PRIMARY KEY,claim_hash text NOT NULL,content_type text NOT NULL,byte_size integer NOT NULL,order_id text REFERENCES orders(id),created_at timestamptz NOT NULL DEFAULT now())');
+     await c.query('CREATE INDEX IF NOT EXISTS customer_media_order_idx ON customer_media(order_id)');
+     await c.query('INSERT INTO migrations(version) VALUES(7)');
+   }
  });}catch(e){await db.close();throw e;}return db;
 }
 export function database(){if(!global.shopDatabase)global.shopDatabase=open().catch(e=>{global.shopDatabase=undefined;throw e;});return global.shopDatabase;}

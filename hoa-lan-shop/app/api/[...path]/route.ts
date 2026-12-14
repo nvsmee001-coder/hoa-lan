@@ -1,16 +1,25 @@
 import {NextRequest,NextResponse} from 'next/server';
 import * as shop from '@/lib/shop';
+import {storeCustomerImage,readCustomerImage,cleanupUnsentImages} from '@/lib/customer-media';
+import {limitedBody} from '@/lib/request-body';
 export const runtime='nodejs';export const dynamic='force-dynamic';
 const attempts=new Map<string,{count:number;until:number}>();
 function rate(key:string,max:number,windowMs:number){const now=Date.now();let r=attempts.get(key);if(!r||r.until<now){r={count:0,until:now+windowMs};attempts.set(key,r);}if(++r.count>max)throw new shop.ShopError('Bạn thao tác hơi nhanh. Vui lòng thử lại sau.',429);if(attempts.size>10000)for(const [k,v] of attempts)if(v.until<now)attempts.delete(k);}
 async function handle(req:NextRequest){try{
  const route=req.nextUrl.pathname.slice(5),method=req.method,token=req.cookies.get('hl_shop_session')?.value;
  const origin=req.headers.get('origin'),host=req.headers.get('host');if(origin&&new URL(origin).host!==host)throw new shop.ShopError('Nguồn yêu cầu không hợp lệ.',403);
- let input:Record<string,any>={};if(!['GET','HEAD'].includes(method)){if(!req.headers.get('content-type')?.startsWith('application/json'))throw new shop.ShopError('Cần dữ liệu JSON.',415);const raw=await req.text();if(Buffer.byteLength(raw)>150000)throw new shop.ShopError('Yêu cầu quá lớn.',413);try{input=JSON.parse(raw);}catch{throw new shop.ShopError('Dữ liệu chưa hợp lệ.');}if(!input||Array.isArray(input)||typeof input!=='object')throw new shop.ShopError('Dữ liệu chưa hợp lệ.');}
- const json=(value:unknown,status=200)=>NextResponse.json(value,{status,headers:{'Cache-Control':'no-store'}});
  const ip=req.headers.get('x-real-ip')||'local';
+ if(route==='customer-media'&&method==='POST'){
+  rate('media:'+ip,20,60000);const contentType=req.headers.get('content-type')||'';if(!contentType.startsWith('multipart/form-data'))throw new shop.ShopError('Cần chọn một ảnh.',415);
+  const bytes=await limitedBody(req,900000);let form:FormData;try{form=await new Response(bytes,{headers:{'Content-Type':contentType}}).formData();}catch{throw new shop.ShopError('Dữ liệu ảnh không hợp lệ.');}const file=form.get('image');if(!(file instanceof File))throw new shop.ShopError('Hãy chọn ảnh để gửi.');
+  await cleanupUnsentImages().catch(()=>{});const stored=await storeCustomerImage(new Uint8Array(await file.arrayBuffer()));return NextResponse.json(stored,{status:201,headers:{'Cache-Control':'no-store'}});
+ }
+ if(route.startsWith('customer-media/')&&method==='GET'){const photo=await readCustomerImage(route.slice('customer-media/'.length));return new NextResponse(new Uint8Array(photo.bytes),{headers:{'Content-Type':photo.contentType,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'}});}
+ let input:Record<string,any>={};if(!['GET','HEAD'].includes(method)){if(!req.headers.get('content-type')?.startsWith('application/json'))throw new shop.ShopError('Cần dữ liệu JSON.',415);const raw=new TextDecoder().decode(await limitedBody(req,150000));try{input=JSON.parse(raw);}catch{throw new shop.ShopError('Dữ liệu chưa hợp lệ.');}if(!input||Array.isArray(input)||typeof input!=='object')throw new shop.ShopError('Dữ liệu chưa hợp lệ.');}
+ const json=(value:unknown,status=200)=>NextResponse.json(value,{status,headers:{'Cache-Control':'no-store'}});
  if(route==='catalog'&&method==='GET')return json(await shop.publicCatalog());
  if(route==='quotes'&&method==='POST'){rate('quote:'+ip,120,60000);return json(await shop.createQuote(input as any));}
+ if(route==='consultations'&&method==='POST'){rate('order:'+ip,15,60000);return json(await shop.createConsultation(input),201);}
  if(route==='orders'&&method==='POST'){rate('order:'+ip,15,60000);return json(await shop.createOrder(input),201);}
  if(route.startsWith('requests/')&&method==='GET'){const value=await shop.publicOrder(route.slice(9));if(!value)throw new shop.ShopError('Không tìm thấy yêu cầu.',404);return json(value);}
  if(route==='admin/session'&&method==='GET')return json({authenticated:await shop.authenticated(token)});

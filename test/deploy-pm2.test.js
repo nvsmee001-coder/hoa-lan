@@ -124,6 +124,14 @@ test('An existing PM2 name belonging to another project aborts before dependency
   assert.ok(!s.commands.some(c => /npm|docker stop| up -d|pm2 stop|startOrRestart/.test(c)));
 });
 
+test('Updating preserves customer images and archives the media directory before stopping this project',async t=>{
+ const s=await scenario(t),dir=s.cfg.apps.find(a=>a.name==='hoa-lan-shop').env.SHOP_MEDIA_DIR;
+ fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'image-fixture'),'existing-customer-image');
+ await s.run();const backup=s.commands.findIndex(c=>c.startsWith('tar ')&&c.includes('customer-media.tar.gz'));
+ assert.ok(backup>=0);assert.ok(backup<s.commands.findIndex(c=>c.includes('docker stop')));
+ assert.ok(s.commands[backup].includes(dir));assert.equal(fs.readFileSync(path.join(dir,'image-fixture'),'utf8'),'existing-customer-image');
+});
+
 test('VPS with only admin2/kiensmee startup units can create admin1 startup without querying a missing exact unit or modifying theirs', async t => {
   const s = await scenario(t, {startupMissing: true}); await s.run();
   assert.ok(s.saved);

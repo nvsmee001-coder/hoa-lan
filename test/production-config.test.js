@@ -19,6 +19,8 @@ test('Both production apps use exactly the same loopback PostgreSQL; internal ap
   assert.equal(u.hostname, '127.0.0.1'); assert.equal(u.port, '55436'); assert.equal(u.pathname, '/hoa_lan_shop');
   assert.equal(decodeURIComponent(u.password), 'a$# b:%40/@?');
   assert.equal(apps[1].env.ADMIN_INITIAL_PASSWORD, '1111');
+  assert.equal(apps[1].env.SHOP_MEDIA_DIR,path.join(home,'.local/share/hoa-lan-shop/media'));
+  assert.ok(!apps[0].env.SHOP_MEDIA_DIR);
   assert.equal(apps[0].env.HOST, '127.0.0.1'); assert.equal(apps[0].env.PORT, '3102');
   assert.deepEqual(apps[1].args, ['start', '--hostname', '127.0.0.1', '--port', '3202']);
   assert.equal(apps[1].cwd, path.join(repo, 'hoa-lan-shop'));

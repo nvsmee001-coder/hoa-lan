@@ -153,6 +153,8 @@ async function main() {
   const dumpFd = fs.openSync(dump, 'r');
   try {run('sudo', [...composeArgs, 'exec', '-T', 'database', 'pg_restore', '--list'], {env: dockerEnv, stdio: [dumpFd, 'pipe', 'pipe']});}
   finally {fs.closeSync(dumpFd);}
+  const mediaDir=cfg.apps.find(app=>app.name==='hoa-lan-shop').env.SHOP_MEDIA_DIR;
+  if(mediaDir&&fs.existsSync(mediaDir))run('tar',['-czf',path.join(backup,'customer-media.tar.gz'),'-C',mediaDir,'.']);
   // Updating a running Next server while npm ci/build replaces its files is unsafe.
   // First deployment keeps the Docker app and old nohup app alive during the build.
   for (const p of before.own) {appsMayBeStopped = true; pm('stop', String(p.pm_id));}

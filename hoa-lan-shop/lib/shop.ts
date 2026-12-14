@@ -5,16 +5,18 @@ import {fail,clean,amount} from './errors';
 import {publicQuote} from './public-quote';
 import {customerData} from './customer';
 import {recordAudit} from './audit';
+import {safeBrief,validateProposal} from './request-brief';
 import {statuses,type Status,type Choice,type PublicQuote,type LaborMode} from './types';
 export {ShopError,clean,amount} from './errors';
 export {adminOrder,adminOrders,updateOrder} from './order-management';
+export {createConsultation} from './consultations';
 export {auditHistory} from './audit';
 export {internalGuides,saveInternalGuide,internalQuotes,deleteInternalQuote} from './internal-admin';
 export {internal,calculate,validateCustomerPot,publicCatalog,adminCatalog,createQuote,saveCatalog,deleteCatalog} from './shop-catalog';
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 export async function createOrder(input:Record<string,unknown>){
  const key=clean(input.idempotencyKey,'Mã gửi yêu cầu',100),quoteId=clean(input.quoteId,'Báo giá',100);
- const customer=customerData(input);
+ const customer=customerData(input,true,input.deliveryLater===true);
  const fingerprint=hash(JSON.stringify({quoteId,customer}));const db=await database();
  return db.transaction(async c=>{
    if(process.env.DATABASE_URL)await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[key]);
@@ -31,7 +33,7 @@ export async function createOrder(input:Record<string,unknown>){
    return {code,token};
  });
 }
-export async function publicOrder(token:string){if(!/^[a-f0-9]{64}$/.test(token))return null;const db=await database(),r=await db.query<Record<string,any>>('SELECT id,code,status,snapshot,confirmed_total,delivery_fee,completed_at,payment_status,created_at,updated_at FROM orders WHERE access_token=$1',[token]);const o=r.rows[0];if(!o)return null;const events=await db.query('SELECT status,public_note,created_at FROM order_events WHERE order_id=$1 ORDER BY id',[o.id]);return {code:o.code,status:o.status,quote:publicQuote(o.snapshot),confirmedTotal:o.confirmed_total==null?null:Number(o.confirmed_total),deliveryFee:o.delivery_fee==null?null:Number(o.delivery_fee),createdAt:o.created_at,completedAt:o.completed_at,paymentStatus:o.payment_status,events:events.rows};}
+export async function publicOrder(token:string){if(!/^[a-f0-9]{64}$/.test(token))return null;const db=await database(),r=await db.query<Record<string,any>>('SELECT id,code,status,snapshot,confirmed_total,delivery_fee,completed_at,payment_status,created_at,updated_at,request_kind,brief,proposal FROM orders WHERE access_token=$1',[token]);const o=r.rows[0];if(!o)return null;const events=await db.query('SELECT status,public_note,created_at FROM order_events WHERE order_id=$1 ORDER BY id',[o.id]);const s=(await db.query<{data:Record<string,any>}>('SELECT data FROM settings WHERE id=1')).rows[0].data;return {code:o.code,status:o.status,kind:o.request_kind,brief:safeBrief(o.brief),proposal:validateProposal(o.proposal||{}),contact:{phone:s.phone||'',zaloPhone:s.zaloPhone||'',contactHours:s.contactHours||''},quote:publicQuote(o.snapshot),confirmedTotal:o.confirmed_total==null?null:Number(o.confirmed_total),deliveryFee:o.delivery_fee==null?null:Number(o.delivery_fee),createdAt:o.created_at,completedAt:o.completed_at,paymentStatus:o.payment_status,events:events.rows};}
 export async function login(password:string){const db=await database(),r=await db.query<{password_hash:string}>('SELECT password_hash FROM admins WHERE id=1');const [salt,encoded]=r.rows[0].password_hash.split(':');if(typeof password!=='string'||password.length>200||!timingSafeEqual(scryptSync(password,salt,64),Buffer.from(encoded,'hex')))fail('Mật khẩu chưa đúng.',401);const token=randomBytes(32).toString('hex');await db.query('DELETE FROM sessions WHERE expires_at<now()');await db.query('INSERT INTO sessions(token_hash,expires_at) VALUES($1,$2)',[hash(token),new Date(Date.now()+12*3600000).toISOString()]);return token;}
 export async function authenticated(token?:string){if(!token||!/^[a-f0-9]{64}$/.test(token))return false;return !!(await (await database()).query('SELECT token_hash FROM sessions WHERE token_hash=$1 AND expires_at>now()',[hash(token)])).rows.length;}
 export async function logout(token:string){await (await database()).query('DELETE FROM sessions WHERE token_hash=$1',[hash(token)]);}

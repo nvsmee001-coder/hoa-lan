@@ -82,3 +82,17 @@ Nhật ký và dữ liệu được ghi cùng transaction: lưu thất bại kh�
 Đổi mật khẩu tại tab **Mật khẩu**. Mật khẩu phát triển khởi tạo là `1111`; môi trường VPS dùng mật khẩu cấu hình lần đầu theo `DEPLOY.md`. Sửa biến khởi tạo không đổi mật khẩu đã lưu.
 
 Sao lưu PostgreSQL trước khi cập nhật code/migration theo [DEPLOY.md](DEPLOY.md). Restart không nạp đè lại danh mục. Không xóa volume hoặc reset database để sửa giá.
+
+## Yêu cầu từ ảnh, đồ có sẵn và đặt nhanh
+
+Trong **Giá hoàn thiện**, nhập **Điện thoại công khai**, **Số Zalo cửa hàng** và **Giờ tư vấn** để khách thấy các nút liên hệ. Để trống số Zalo thì nút Zalo không hiện. Nhân viên vẫn chủ động gọi/nhắn riêng; app không gửi tin tự động.
+
+Trong **Yêu cầu đặt chậu**, bộ lọc **Loại yêu cầu** phân biệt đơn theo bảng giá và yêu cầu tư vấn/đồ có sẵn. Đơn đặt nhanh có thể chưa có ngày, người nhận và địa chỉ; bổ sung khi trao đổi, trước khi chốt.
+
+Yêu cầu tư vấn có khối **Ý tưởng của khách** gồm ảnh, ghi chú từng ảnh, link, điểm muốn giữ/linh hoạt, ngân sách và đồ khách cung cấp. Nhấn ảnh để mở lớn. Ý tưởng gốc được giữ để đối chiếu. Khung **Phương án cùng khách thống nhất** là phần sale được sửa; khách xem được trên link theo dõi. Mọi thay đổi phương án được ghi lịch sử trước–sau.
+
+Khi khách dùng đồ riêng, kiểm tra ảnh/kích thước, tình trạng và cách bàn giao. Chọn **Đồ khách cung cấp → Đã kiểm tra — phù hợp để sử dụng** sau khi đã đối chiếu thực tế. Nếu cần thay/bổ sung thì tiếp tục trao đổi; chưa chuyển đơn sang Đã chốt.
+
+Nhập phương án hoàn thiện, thông tin giao hàng, giá chốt, phí giao và ghi nhận khách đồng ý rồi chốt đơn. Yêu cầu tư vấn chưa chốt hiện **Chờ cửa hàng tư vấn và báo giá**, không phải miễn phí. Có thể nhận việc chỉ làm hoàn thiện khi khách cung cấp toàn bộ; công do cửa hàng báo theo công việc thực tế. Không lấy giá bán lẻ của món khách có để tự trừ khỏi một mẫu đang ưu đãi.
+
+Ảnh khách gửi thuộc từng yêu cầu, không được tự đưa vào mẫu công khai. Ảnh sản phẩm/mẫu trong admin tiếp tục dùng link như trước. Sao lưu cả database và file ảnh theo [DEPLOY.md](DEPLOY.md).

@@ -26,7 +26,7 @@ Nếu đã khai báo `DATABASE_URL`, app dùng PostgreSQL qua driver `pg`. Mật
 - Trang gốc là màn hình hai lựa chọn: chọn mẫu hoặc tự thiết kế, có ảnh trang trí và chuyển động nhẹ. Đây là lối vào phần đặt hàng từ website chính.
 - Lọc mẫu theo giá nhập tay/khoảng giá, dịp sử dụng, vị trí đặt, màu; sắp xếp theo giá.
 - Danh mục xuất phát từ 17 sản phẩm của bản nội bộ. Hoa bán theo **cành**; giá cũ theo cây giữ để đối chiếu, không tự chia giá hoặc suy diễn sức chứa chậu. Giá hiện lưu được dùng trực tiếp; admin sửa và lưu, không có ô xác nhận giá/công/mẫu.
-- Mỗi yêu cầu khách chỉ chọn một chậu, số lượng 1; chọn chậu khác thay chậu cũ. API cũng chặn nhiều chậu. Cho phép tính thử từng phần trước, nhưng phải có chậu mới gửi yêu cầu được.
+- Đơn tính giá tự động cần một chậu và ít nhất một cành hoa; chọn chậu khác thay chậu cũ. Khách chọn dở hoặc có đồ riêng có thể gửi yêu cầu tư vấn, chưa cần đủ thành phần và chưa có tổng giá.
 - Ảnh thành phần vuông lớn, bấm xem ảnh chi tiết. Bảng “Chậu lan của bạn” chia bốn tab Chậu & đế / Hoa / Lũa / Cây lá phụ & decor. Công được gộp trong tổng giá hoàn thiện; khách không chọn công hay thấy thông số định giá nội bộ.
 - Chậu có thể bắt buộc đi kèm một đế do admin cấu hình. Đế tự thêm đúng một lần, không cho khách bỏ/thay riêng. Giá đế có thể đã gộp trong chậu hoặc cộng riêng một lần. Đổi chậu sẽ đổi/bỏ đế tương ứng.
 - Tự thiết kế không có ảnh xem trước chậu hoàn chỉnh; ảnh từng thành phần dùng để nhận biết.
@@ -105,3 +105,19 @@ Bản chọn lưu trong trình duyệt tối đa 7 ngày, gồm mã thành phầ
 Danh sách yêu cầu trong admin tìm kiếm/lọc tại database, 6 đơn mỗi trang, truy cập được cả đơn cũ ngoài 500 yêu cầu mới nhất. Đơn hoàn tất chuyển sang nhóm Hoàn tất và vẫn giữ snapshot giá/thành phần lúc gửi. Lọc ngân sách nhanh dùng mốc trên không bao gồm (ví dụ dưới 1 triệu); ô mức tối đa nhập tay bao gồm chính mức giá đó.
 
 Bản sửa này không cần tạo database, đổi volume hoặc cấu hình lại Nginx. Cập nhật bằng bộ cài PM2 ở gốc repo như hướng dẫn triển khai hiện tại.
+
+## Đặt nhanh, gửi ảnh và dùng đồ khách có sẵn
+
+- Từ màn hình đầu chọn mẫu, tự phối hoặc gửi ảnh ý tưởng. Trang chi tiết có ảnh lớn, nút **Chọn mẫu này** đi thẳng đến gửi yêu cầu, và nút tùy chỉnh mở bộ chọn thành phần. Link chi tiết có dạng `/#mau/<mã-mẫu>`.
+- Khách đặt nhanh có thể để cửa hàng trao đổi ngày/địa chỉ giao sau. Server vẫn kiểm tra cấu hình, phiên bản giá và chống gửi trùng. Sale phải bổ sung thông tin giao hàng khi chốt đơn.
+- `/#gui-y-tuong` nhận ảnh, link, ghi chú, điểm muốn giữ/có thể linh hoạt, ngân sách, đồ khách có sẵn và các thành phần đang cân nhắc. Chỉ cần tên và điện thoại liên hệ; chưa cần chọn chậu/hoa để gửi.
+- Yêu cầu tư vấn lưu cùng bảng `orders`, `request_kind='consultation'`, `snapshot.total=null`, `brief` giữ ý tưởng gốc và `proposal` giữ phương án sale trao đổi. Không giả giá 0, không tự áp dụng/trừ ưu đãi mẫu khi dùng đồ khách cung cấp. Giá hoàn thiện do sale báo và chốt sau kiểm tra.
+- Đồ khách cung cấp không biến thành SKU miễn phí trong danh mục. Chậu riêng thay lựa chọn chậu cửa hàng; hoa/lũa/decor có thể dùng kết hợp. Nếu khách cung cấp toàn bộ thành phần vẫn nhận được yêu cầu làm hoàn thiện. Chỉ chốt sau khi có phương án, thông tin giao, giá, ghi nhận khách đồng ý và tình trạng đồ có sẵn phù hợp.
+- Admin lọc **Loại yêu cầu**, xem ảnh/ghi chú, sửa phương án, chốt giá và cập nhật tiến trình như đơn cũ. Phương án hiển thị trên link theo dõi; vốn/công/tỷ lệ và ghi chú nội bộ vẫn riêng.
+- Admin **Giá hoàn thiện** có điện thoại, số Zalo và giờ tư vấn. Nút liên hệ xuất hiện ở đầu luồng, trang mẫu, bảng lựa chọn, form và trang theo dõi; trang theo dõi có nút sao chép mã. Đây là liên kết gọi/Zalo, không tự gửi tin.
+
+Migration 7 thêm các trường yêu cầu và bảng `customer_media` vào PostgreSQL hiện có, không đổi sản phẩm, mẫu, đơn cũ hoặc mật khẩu. Ảnh **danh mục** vẫn nhập link. Riêng ảnh **khách gửi**, trình duyệt tối ưu thành JPEG tối đa 750 KB/ảnh, tối đa 5 ảnh/yêu cầu; API chặn trên 800 KB và chỉ phục vụ JPEG/PNG/WebP. File lưu ngoài Git/Next public qua `SHOP_MEDIA_DIR`; PM2 tự đặt `/home/admin1/.local/share/hoa-lan-shop/media` theo home của user. DB giữ mã ảnh, loại/dung lượng, quyền gắn vào yêu cầu, không lưu file nhị phân.
+
+Ảnh có URL mã ngẫu nhiên dài, không có API liệt kê công khai, không tự vào thư viện mẫu. Ai được chia sẻ link ảnh hoặc link theo dõi có thể xem ảnh. Upload chưa gửi hết hạn sau 48 giờ và được thu dọn khi có lượt upload tiếp; ảnh đã gửi được giữ cùng yêu cầu. Bản nháp tư vấn và ghi chú lưu riêng trong session tab tối đa 24 giờ. Bộ cài backup database và thư mục ảnh nếu đã có. Xem [DEPLOY.md](DEPLOY.md) trước khi cập nhật/chuyển VPS.
+
+Các nhóm đồ có sẵn được giữ cùng bản chọn 7 ngày; khi chi tiết phiên hết hạn, hệ thống giữ nhóm và nhắc bổ sung lại mô tả/ảnh, tiếp tục chờ tư vấn. Không tự chuyển sang tính giá tự động bằng cách bỏ phần đồ khách đã có.

@@ -154,6 +154,25 @@ Giữ backup ngoài VPS khi vận hành thật. Thử restore vào database ki�
 
 Không dùng pm2 kill/delete all/restart all/resurrect để chữa riêng hai app này; resurrect có thể thay toàn bộ danh sách user. Không dùng docker compose down -v, docker system prune hoặc Compose từ thư mục con. Không xóa container/volume dự án khác.
 
-Ảnh vẫn là link; thông tin email/phương thức thanh toán của khách chỉ được thu thập để sale liên hệ. Không thêm SMTP, cổng thanh toán hoặc kho ảnh trong lần triển khai này.
+Ảnh danh mục vẫn là link; thông tin email/phương thức thanh toán của khách chỉ được thu thập để sale liên hệ. Không có SMTP hoặc cổng thanh toán. Từ migration 7, riêng ảnh khách gửi theo yêu cầu tư vấn được nhận trực tiếp và lưu ngoài repo; xem phần bên dưới.
+
+## 6. Luồng đặt nhanh, ảnh ý tưởng và đồ khách cung cấp
+
+Cập nhật bằng `git pull --ff-only origin main && bash deploy/start-pm2.sh`, giữ nguyên hai domain/cổng và PostgreSQL hiện tại. Migration 7 thêm loại yêu cầu, ý tưởng gốc, phương án tư vấn và metadata ảnh; không sửa danh mục hay snapshot đơn cũ. Đơn tư vấn chưa chốt có tổng giá `null`, được hiển thị chờ báo giá thay vì 0đ. Thông tin vận hành admin: [hoa-lan-shop/ADMIN.md](hoa-lan-shop/ADMIN.md).
+
+PM2 của shop có `SHOP_MEDIA_DIR=$HOME/.local/share/hoa-lan-shop/media`. Đây là thư mục file ảnh **khách gửi**, thuộc admin1, tách khỏi repo và bộ JSON cũ. Ảnh có mã ngẫu nhiên, được phục vụ qua API; không tạo alias công khai trong Nginx, không cần dịch vụ lưu ảnh khác. Giữ thư mục này khi update hoặc chuyển VPS. Các file danh mục/ảnh admin vẫn là link như cũ.
+
+Bộ cài tự backup `customer-media.tar.gz` cùng database dump trước mỗi lần cập nhật nếu thư mục tồn tại. Backup định kỳ bổ sung ảnh vào cùng đợt:
+
+```bash
+backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+if [ -d "$HOME/.local/share/hoa-lan-shop/media" ]; then
+  (umask 077; tar -czf "$HOME/backups/hoa-lan-common/customer-media-$backup_stamp.tar.gz" -C "$HOME/.local/share/hoa-lan-shop/media" .)
+fi
+```
+
+Khi phục hồi/chuyển máy, đối chiếu database dump và bản ảnh cùng đợt. Code cũ chưa hỗ trợ yêu cầu tư vấn không hiểu snapshot có tổng `null`; không tự hạ code sau khi đã nhận loại yêu cầu mới. API giới hạn ảnh 800 KB, body upload 900 KB; trình duyệt tối ưu trước khi gửi nên không phải tăng giới hạn upload hoặc sửa vhost dự án khác.
+
+Sau cập nhật, admin điền điện thoại/Zalo/giờ tư vấn thực tế. Kiểm tra đặt nguyên mẫu, gửi ảnh + ghi chú + chậu riêng, xem ảnh trong admin, ghi phương án và chốt giá, rồi mở link theo dõi để đối chiếu. Sale liên hệ người đặt; không tự nhắn người nhận quà hoặc gửi tin bằng dịch vụ mới.
 
 Tài liệu công cụ: [PM2 ecosystem](https://pm2.keymetrics.io/docs/usage/application-declaration/), [PM2 startup/save](https://pm2.keymetrics.io/docs/usage/startup/).

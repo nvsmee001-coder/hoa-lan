@@ -19,7 +19,7 @@ export function publicCatalogData(d:InternalCatalog):Catalog{
   try{const q=priceRecipe(r.items,r,d,true);price=q.total;branchCount=q.branchCount;}catch{}
   return {...safe,items:r.items.filter(i=>d.products.find(p=>p.id===i.productId)?.f!=='base'),price,branchCount,available:price!==null,pricingMode:r.salePrice!=null?'bundle':'components'};
  });
- return {shop:{shopName:d.settings.shopName,tagline:d.settings.tagline,phone:d.settings.phone,revision:d.settings.revision,acceptingRequests:true,paymentMethods:d.settings.paymentMethods||['discuss','bank_transfer','cash_on_delivery'],paymentInstructions:d.settings.paymentInstructions||''},products,recipes};
+ return {shop:{shopName:d.settings.shopName,tagline:d.settings.tagline,phone:d.settings.phone,zaloPhone:d.settings.zaloPhone||'',contactHours:d.settings.contactHours||'',revision:d.settings.revision,acceptingRequests:true,paymentMethods:d.settings.paymentMethods||['discuss','bank_transfer','cash_on_delivery'],paymentInstructions:d.settings.paymentInstructions||''},products,recipes};
 }
 
 export function recipeIssues(r:Recipe,d:InternalCatalog){const errors:string[]=[];try{priceRecipe(r.items,r,d,true);}catch(e){errors.push((e as Error).message);}return errors;}
