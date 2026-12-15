@@ -31,9 +31,9 @@ function validate(kind,input,catalog){
     const seen=new Set(),products=catalog&&new Map(catalog.products.map(p=>[p.id,p]));
     const lines=item.lines.map(l=>{
       if(!l||typeof l.productId!=='string'||!/^[\w-]{1,80}$/.test(l.productId)||seen.has(l.productId))fail('Thành phần bị trùng hoặc thiếu sản phẩm.');seen.add(l.productId);
-      if(typeof l.qty!=='number'||!Number.isFinite(l.qty)||l.qty<=0||l.qty>10000||Math.abs(l.qty*100-Math.round(l.qty*100))>1e-6)fail('Số lượng phải lớn hơn 0, tối đa 10.000 và có tối đa hai chữ số thập phân.');
+      if(typeof l.qty!=='number'||!Number.isFinite(l.qty)||l.qty<=0||l.qty>10000||Math.abs(l.qty*1e6-Math.round(l.qty*1e6))>1e-6)fail('Số lượng phải lớn hơn 0, tối đa 10.000 và có tối đa sáu chữ số thập phân.');
       const p=products?.get(l.productId);
-      if(p&&['lan','chau'].includes(p.f)&&!Number.isInteger(l.qty))fail('Số cây và số chậu cần là số nguyên.');
+      if(p&&!Pricing.selling.validQuantity(p,l.qty))fail('Số lượng cần đúng bước và đơn vị bán của sản phẩm.');
       if(products&&item.status==='published'&&(!p||!p.active))fail('Mẫu đang hiện chứa sản phẩm đã xóa hoặc ẩn. Hãy thay thành phần hoặc lưu nháp.');
       return {productId:l.productId,qty:l.qty,required:l.required!==false};
     });

@@ -135,3 +135,9 @@ Chi tiết admin chia ba tab: thông tin khách; sản phẩm/ảnh/ý tưởng;
 Admin nạp tối đa 50 file/link mỗi đợt, mỗi ảnh tạo ngay một thành phần hoặc mẫu có mã riêng. Tên và giá có thể chưa nhập (`price: null` khác với giá 0). Bản nháp được giữ trong PostgreSQL, có nhãn thiếu trường bắt buộc, bộ lọc và bộ đếm tổng quan. Đủ thông tin và bật công tắc thì hiện ngay; chủ động tắt thì tiếp tục giữ ẩn sau các lần sửa. Ảnh gắn vào bản nháp vẫn được giữ theo tham chiếu danh mục.
 
 Điều kiện tối thiểu dùng chung ở `lib/shared/catalog-readiness.cjs`; shop và adapter nội bộ cùng loại nháp khỏi chọn/tính tiền. API `admin/catalog/import` yêu cầu đăng nhập, có transaction và mã chống tạo trùng, ghi lịch sử từng mục. Migration 9 thêm `catalog_imports`, không cập nhật đè danh mục/đơn cũ. Chi tiết trường bắt buộc và thao tác ở [ADMIN.md](ADMIN.md).
+
+## Cách bán theo quy cách
+
+Mỗi quy cách là một mục riêng có đơn vị, bước số lượng và cách tính giá. Giá vốn cộng tỷ lệ giữ hành vi cũ; giá bán cố định không bị cộng tỷ lệ lần nữa. Kg/đơn vị riêng hỗ trợ phần lẻ theo bước admin đặt. Hoa theo cây/bó cần số cành mỗi đơn vị hoặc chọn công trọn gói; không tự suy diễn quy đổi kg/cây thành cành. Giá vốn của mục bán cố định là tùy chọn, thiếu vốn không báo lãi.
+
+Module `lib/shared/product-selling.cjs` dùng chung cho shop và nội bộ; đơn/báo giá cũ giữ snapshot. Hướng dẫn theo nhóm và sản phẩm sửa trong admin. Các trường mới nằm trong JSONB hiện có, không thêm schema/dịch vụ. Chi tiết cấu hình, ví dụ combo và xuất Excel ở [ADMIN.md](ADMIN.md).

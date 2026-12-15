@@ -3,6 +3,7 @@ import {checkRecipePricing} from './browser-recipe-flow.mjs';
 import {checkUnifiedAdmin} from './browser-unified-flow.mjs';
 import {checkLogicCorrections} from './browser-logic-flow.mjs';
 import {checkCustomerJourney} from './browser-journey-flow.mjs';
+import {checkProductSelling} from './browser-selling-flow.mjs';
 import {checkCatalogDrafts} from './browser-drafts-flow.mjs';
 import {checkAdminMedia} from './browser-admin-media-flow.mjs';
 import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import {spawn} from 'node:child_process';import {once} from 'node:events';import http from 'node:http';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
@@ -34,6 +35,7 @@ try{
  Object.assign(outcomes,await checkCustomerJourney({call,evaluate,wait,click,textClick,input,screenshot,base,assert}));
  Object.assign(outcomes,await checkAdminMedia({call,evaluate,wait,click,textClick,input,screenshot,base,internalBase:unified?'http://127.0.0.1:'+internalPort:null,assert}));
  Object.assign(outcomes,await checkCatalogDrafts({call,evaluate,wait,click,textClick,input,screenshot,base,internalBase:unified?'http://127.0.0.1:'+internalPort:null,assert}));
+ Object.assign(outcomes,await checkProductSelling({call,evaluate,wait,click,textClick,input,screenshot,base,internalBase:unified?'http://127.0.0.1:'+internalPort:null,assert}));
  assert.deepEqual(errors,[]);console.log(JSON.stringify({...outcomes,screenshots:'artifacts/'},null,2));await call('Browser.close').catch(()=>{});
 }finally{
  socket?.close();if(browser&&browser.exitCode===null)browser.kill();if(server.exitCode===null)server.kill();await delay(1200);

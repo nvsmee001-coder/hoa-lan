@@ -11,6 +11,7 @@ import {productFlowerColors,normalizeFlowerColors} from './colors';
 import {referenceCatalogImage} from './catalog-media';
 import {recipeVisual} from './visual-snapshot';
 import {productMissingWithBase,recipeMissing} from './shared/catalog-readiness.cjs';
+import {validQuantity} from './shared/product-selling.cjs';
 import {validPhone} from './contact-validation';
 
 export async function internal(c?:Connection){
@@ -51,6 +52,7 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
   const next:Settings={...d.settings,shopName:clean(v.shopName,'Tên cửa hàng',100),tagline:clean(v.tagline??'','Lời giới thiệu',200,false),phone:clean(v.phone??'','Điện thoại',30,false),markup:decimal(v.markup,'Tỷ lệ cộng',1000),laborPerBranch:amount(v.laborPerBranch,'Công hoàn thiện mỗi cành'),laborPackage:amount(v.laborPackage,'Công trọn gói'),defaultLaborMode:v.defaultLaborMode,laborConfirmed:v.laborConfirmed===true,round:amount(v.round,'Bước làm tròn',1e7),quoteMinutes:amount(v.quoteMinutes,'Thời hạn giá',1440),revision:d.settings.revision+1,sharedUpdatedAt:Date.now()};
  if(!next.quoteMinutes)fail('Thời hạn giá phải lớn hơn 0.');
  next.laborConfirmed=true;
+ if(v.selectionGuides!==undefined){if(!v.selectionGuides||typeof v.selectionGuides!=='object'||Array.isArray(v.selectionGuides)||Object.keys(v.selectionGuides).some(g=>!customerGroups.some(group=>group===g)))fail('Hướng dẫn chọn nhóm không hợp lệ.');next.selectionGuides=Object.fromEntries(customerGroups.map(g=>[g,clean(v.selectionGuides[g]??'','Hướng dẫn '+g,1000,false)]));}
  next.zaloPhone=clean(v.zaloPhone??d.settings.zaloPhone??'','Số Zalo cửa hàng',30,false);if(next.zaloPhone&&!validPhone(next.zaloPhone))fail('Số Zalo cần từ 8 đến 15 chữ số.');next.contactHours=clean(v.contactHours??d.settings.contactHours??'','Giờ tư vấn',200,false);
  const methods=v.paymentMethods??d.settings.paymentMethods??['discuss','bank_transfer','cash_on_delivery'];
  if(!Array.isArray(methods)||!methods.length||methods.some(m=>typeof m!=='string'||!Object.hasOwn(paymentMethods,m)))fail('Chọn ít nhất một phương thức thanh toán hợp lệ.');
@@ -59,7 +61,11 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
  }else if(kind==='product'){
   const id=clean(v.id,'Mã sản phẩm',80);if(!/^[\w-]+$/.test(id)||!groups.includes(v.f))fail('Sản phẩm không hợp lệ.');
   const old=d.products.find(p=>p.id===id);if(d.baseRules.some(r=>r.baseId===id)&&v.f!=='base')fail('Đế đang được chậu sử dụng. Hãy bỏ liên kết đế trước khi đổi nhóm.');
-  const p:Product={id,f:v.f,name:clean(v.name??'','Tên sản phẩm',150,false),price:v.price==null||v.price===''?null:amount(v.price,'Đơn giá vốn'),unit:v.f==='lan'?'cành':['chau','base'].includes(v.f)?'cái':clean(v.unit??'','Đơn vị',30,false),img:imageUrl(v.img),description:clean(v.description??'','Mô tả',2000,false),color:clean(v.color??'','Màu sắc',80,false),size:clean(v.size??'','Quy cách',150,false),active:v.f!=='tt'&&v.active===true,priceConfirmed:v.priceConfirmed===true,...(old?.sourceLabel?{sourceLabel:old.sourceLabel}:{}),...(old?.legacyPricing?{legacyPricing:old.legacyPricing}:{})};
+  const p:Product={id,f:v.f,name:clean(v.name??'','Tên sản phẩm',150,false),price:v.price==null||v.price===''?null:amount(v.price,'Đơn giá vốn'),unit:['chau','base'].includes(v.f)?'cái':clean(v.unit??(v.f==='lan'?'cành':''),'Đơn vị',30,false),img:imageUrl(v.img),selectionGuide:clean(v.selectionGuide??old?.selectionGuide??'','Hướng dẫn chọn sản phẩm',2000,false),description:clean(v.description??'','Mô tả',2000,false),color:clean(v.color??'','Màu sắc',80,false),size:clean(v.size??'','Quy cách',150,false),active:v.f!=='tt'&&v.active===true,priceConfirmed:v.priceConfirmed===true,...(old?.sourceLabel?{sourceLabel:old.sourceLabel}:{}),...(old?.legacyPricing?{legacyPricing:old.legacyPricing}:{})};
+ if(v.pricingMode!==undefined&&!['cost','fixed'].includes(v.pricingMode))fail('Cách tính giá không hợp lệ.');p.pricingMode=v.pricingMode??old?.pricingMode??'cost';
+ p.salePrice=v.salePrice==null||v.salePrice===''?null:amount(v.salePrice,'Giá bán cố định');
+ if(v.quantityStep!=null&&v.quantityStep!==''){const step=decimal(v.quantityStep,'Bước số lượng',10000);if(step<0.000001||Math.abs(step*1e6-Math.round(step*1e6))>1e-7||['chau','base'].includes(p.f)&&step!==1)fail('Bước số lượng tối thiểu 0,000001; chậu và đế dùng bước 1.');p.quantityStep=step;}
+ p.packageLabor=p.f==='lan'&&v.packageLabor===true;p.branchesPerUnit=p.f==='lan'&&v.branchesPerUnit!=null&&v.branchesPerUnit!==''?amount(v.branchesPerUnit,'Số cành trong một đơn vị',10000):null;
  await referenceCatalogImage(c,p.img);
  p.priceConfirmed=true;
  if(p.f==='lan'){
@@ -76,7 +82,7 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
   }
  }else if(kind==='recipe'){
   const id=clean(v.id,'Mã mẫu',80);if(!/^[\w-]+$/.test(id)||!['canh','goi'].includes(v.laborMode)||!Array.isArray(v.items)||v.items.length>800)fail('Mẫu hoặc thành phần không hợp lệ.');
-  const seen=new Set<string>();const items:Choice[]=v.items.map((i:Choice)=>{const product=d.products.find(p=>p.id===i?.productId&&!['tt','base'].includes(p.f));if(!product||seen.has(i.productId)||typeof i.quantity!=='number'||!Number.isFinite(i.quantity)||i.quantity<=0||i.quantity>10000||(['lan','chau'].includes(product.f)&&!Number.isInteger(i.quantity)))fail('Thành phần mẫu không hợp lệ.');seen.add(i.productId);return {productId:i.productId,quantity:i.quantity};});
+  const seen=new Set<string>();const items:Choice[]=v.items.map((i:Choice)=>{const product=d.products.find(p=>p.id===i?.productId&&!['tt','base'].includes(p.f));if(!product||seen.has(i.productId)||!validQuantity(product,i.quantity))fail('Thành phần mẫu không hợp lệ.');seen.add(i.productId);return {productId:i.productId,quantity:i.quantity};});
   const old=d.recipes.find(r=>r.id===id);const r:Recipe={id,name:clean(v.name??'','Tên mẫu',150,false),...(old?.sourceLabel?{sourceLabel:old.sourceLabel}:{}),subtitle:clean(v.subtitle??'','Quy cách',2000,false),occasion:clean(v.occasion??'','Dịp sử dụng',100,false),space:clean(v.space??'','Vị trí đặt',100,false),colors:clean(v.colors??'','Màu hoa',200,false),image:imageUrl(v.image),published:v.published===true,featured:v.featured===true,reviewed:v.reviewed===true,laborMode:v.laborMode,items,...(old?.legacyItems?{legacyItems:old.legacyItems}:{})};
  await referenceCatalogImage(c,r.image);
  r.salePrice=Object.hasOwn(v,'salePrice')?(v.salePrice==null||v.salePrice===''?null:amount(v.salePrice,'Giá bán trọn mẫu')):old?.salePrice??null;

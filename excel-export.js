@@ -7,7 +7,20 @@ window.exportLanQuotes = async function(list, fname, toast) {
  async function loadXL(){if(window.ExcelJS)return;await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='exceljs.min.js';s.onload=resolve;s.onerror=()=>{s.remove();reject(new Error('load'))};document.head.appendChild(s)});if(!window.ExcelJS)throw new Error('load')}
  async function saveFile(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 const GRN='FF1F4D3A',fill=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}}),YEL=fill('FFFFF3C4'),thin={style:'thin',color:{argb:'FFCCD3CC'}};
+function writeConfiguredQuote(ws,q){
+ const computed=calc(q),c={...computed,...q};ws.columns=[8,36,14,14,22,22,24,16].map(width=>({width}));
+ ws.mergeCells('A1:H1');ws.getCell('A1').value='BÁO GIÁ CHẬU HOA LAN';ws.getCell('A1').font={bold:true,size:16,color:{argb:GRN}};
+ ws.mergeCells('A2:H2');ws.getCell('A2').value=(q.code||'')+' · '+(q.customer||'Khách lẻ')+' · '+(q.name||'');
+ ws.mergeCells('A3:H3');ws.getCell('A3').value='Giá tại thời điểm lập. Mỗi quy cách có giá riêng; muốn sửa thành phần hoặc số lượng, tính lại trên web rồi xuất lại.';ws.getCell('A3').alignment={wrapText:true};ws.getRow(3).height=36;
+ ws.getRow(5).values=['STT','Thành phần','Đơn vị','Số lượng','Giá bán / đơn vị','Tiền thành phần','Cách tính',''];ws.getRow(5).font={bold:true};let row=6,index=1;
+ for(const f of F.filter(f=>f.k!=='cong'))for(const line of q.lines[f.k]||[]){const fixed=line.pricingMode==='fixed',price=line.includedInPot?0:fixed?line.salePrice:Math.round(line.price*(1+q.markup/100));ws.getRow(row++).values=[index++,line.name,line.unit,line.qty,price,Math.round(line.includedInPot?0:fixed?price*line.qty:line.price*line.qty*(1+q.markup/100)),line.includedInPot?'Đã gộp trong chậu':fixed?'Giá bán cố định':'Giá vốn cộng tỷ lệ',''];}
+ ws.getRow(row++).values=['','Công hoàn thiện',c.laborMode==='goi'?'gói':'cành',c.laborQuantity??c.congQty,Math.round((c.laborUnitPrice??q.cong.price)*(1+q.markup/100)),Math.round(c.sub.cong*(1+q.markup/100)),'Đã cộng tỷ lệ',''];
+ const cost=row++;ws.getRow(cost).values=['','Giá vốn',null,null,null,c.costKnown===false?'Chưa đủ giá vốn':c.cost];const sell=row++;ws.getRow(sell).values=['','GIÁ BÁN HOÀN THIỆN',null,null,null,c.sell];ws.getRow(sell).font={bold:true,size:13};const profit=row++;ws.getRow(profit).values=['','Lợi nhuận',null,null,null,c.costKnown===false?'Chưa đủ giá vốn':c.profit];
+ ws.getRow(row++).values=['','Giá tổng đã áp dụng công, quy tắc giá mẫu và bước làm tròn của cửa hàng.'];if(q.note)ws.getRow(row).values=['','Ghi chú: '+q.note];for(let r=6;r<=row;r++){ws.getCell('E'+r).numFmt='#,##0';ws.getCell('F'+r).numFmt='#,##0';ws.getCell('D'+r).numFmt='0.######';}ws.views=[{state:'frozen',ySplit:5}];
+ return {cost:'F'+cost,sell:'F'+sell,profit:'F'+profit,c};
+}
 function writeQuote(ws,qq){
+ if(qq.recipePricing||Object.values(qq.lines).some(lines=>lines.some(l=>l.pricingMode==='fixed'||l.branchesPerUnit!=null||l.packageLabor)))return writeConfiguredQuote(ws,qq);
  const c=calc(qq),q2=norm(qq),laborUnit=(qq.lines.lan||[]).every(l=>l.unit==='cành')?'cành':'cây';
  ws.columns=[6,12,38,8,11,15,17,10].map(w=>({width:w}));
  ws.mergeCells('A1:H1');const t=ws.getCell('A1');t.value='BÁO GIÁ CHẬU HOA LAN';t.font={bold:true,size:16,color:{argb:GRN}};
@@ -59,11 +72,11 @@ async function exportX(list,fname){
    const hr=sum.getRow(3);hr.values=['STT','Mã','Ngày lập','Khách hàng','Tên mẫu','Giá vốn','Giá bán','Lợi nhuận','Biên LN'];for(let i=1;i<=9;i++){hr.getCell(i).font={bold:true,color:{argb:'FFFFFFFF'}};hr.getCell(i).fill=fill(GRN)}
    refs.forEach((x,i)=>{const r=4+i,row=sum.getRow(r),s=`'${x.k}'!`;row.getCell(1).value=i+1;row.getCell(2).value={text:x.h.code,hyperlink:`#'${x.k}'!A1`};row.getCell(2).font={color:{argb:'FF1F4D3A'},underline:true};
     row.getCell(3).value=fmtD(x.h.ts);row.getCell(4).value=x.h.customer||'Khách lẻ';row.getCell(5).value=x.h.name||'';
-    row.getCell(6).value={formula:s+x.cost,result:x.c.cost};row.getCell(7).value={formula:s+x.sell,result:x.c.sell};row.getCell(8).value={formula:`G${r}-F${r}`,result:x.c.profit};row.getCell(9).value={formula:`IF(G${r}=0,0,H${r}/G${r})`,result:x.c.sell?x.c.profit/x.c.sell:0};
+    row.getCell(6).value=x.c.costKnown===false?'Chưa đủ giá vốn':{formula:s+x.cost,result:x.c.cost};row.getCell(7).value={formula:s+x.sell,result:x.c.sell};row.getCell(8).value=x.c.costKnown===false?'Chưa đủ giá vốn':{formula:`G${r}-F${r}`,result:x.c.profit};row.getCell(9).value=x.c.costKnown===false?'':{formula:`IF(G${r}=0,0,H${r}/G${r})`,result:x.c.sell?x.c.profit/x.c.sell:0};
     [6,7,8].forEach(j=>row.getCell(j).numFmt='#,##0');row.getCell(9).numFmt='0.0%'});
    const tr=4+refs.length,row=sum.getRow(tr);row.getCell(5).value='TỔNG CỘNG';row.font={bold:true};
    ['F','G','H'].forEach((L,j)=>{row.getCell(6+j).value={formula:`SUM(${L}4:${L}${tr-1})`};row.getCell(6+j).numFmt='#,##0'});
-   row.getCell(9).value={formula:`IF(G${tr}=0,0,H${tr}/G${tr})`};row.getCell(9).numFmt='0.0%';sum.views=[{state:'frozen',ySplit:3}]}
+   if(refs.some(x=>x.c.costKnown===false)){row.getCell(6).value='Chưa đủ giá vốn';row.getCell(8).value='Chưa đủ giá vốn';row.getCell(9).value='';}else row.getCell(9).value={formula:`IF(G${tr}=0,0,H${tr}/G${tr})`};row.getCell(9).numFmt='0.0%';sum.views=[{state:'frozen',ySplit:3}]}
   const buf=await wb.xlsx.writeBuffer();
   await saveFile(fname,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));toast('Đã xuất '+fname)}
  catch(e){toast('Xuất Excel không thành công, hãy thử lại.')}

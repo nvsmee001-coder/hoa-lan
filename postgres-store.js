@@ -90,7 +90,7 @@ async function open({connectionString=process.env.DATABASE_URL,db,requireImport=
     return db.transaction(async c=>{
       const current=await catalog(c,true);
       if(input.revision!==current.revision)fail('Bảng giá đã thay đổi. Cập nhật bảng giá trước khi lưu.',409);
-      const result=Pricing.quoteFromCatalog(input,current);if(result.cost<=0)fail('Chưa có thành phần có giá để lưu.');
+      const result=Pricing.quoteFromCatalog(input,current);if(result.sell<=0)fail('Chưa có thành phần có giá để lưu.');
       const ts=Date.now(),id=randomBytes(10).toString('hex'),quote={...result,id,code:'BG-'+new Date(ts).toISOString().slice(0,10).replace(/-/g,'')+'-'+id.slice(0,6).toUpperCase(),ts,catalogRevision:current.revision};
       await c.query('INSERT INTO internal_quotes(id,data) VALUES($1,$2::jsonb)',[id,JSON.stringify(quote)]);
       await audit(c,'internal_quote',id,quote.code,'create','Lưu báo giá nội bộ',{},quote);return quote;

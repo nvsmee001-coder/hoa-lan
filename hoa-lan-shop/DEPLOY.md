@@ -54,3 +54,11 @@ Cập nhật bằng cùng bộ cài PM2. Migration 9 chỉ thêm `catalog_import
 Quy tắc dữ liệu tối thiểu dùng chung ở `lib/shared/catalog-readiness.cjs`; cả API shop và adapter PostgreSQL của bản nội bộ đều chặn nháp khỏi luồng bán/tính giá. Bổ sung đủ thông tin sẽ tự hiện nếu công tắc đang bật, công tắc tắt vẫn được giữ. Xem [ADMIN.md](ADMIN.md) để biết từng trường bắt buộc.
 
 Nạp file dùng kho ảnh, tối ưu và quota hiện tại; nạp link không tải bản sao về VPS. Ảnh gắn vào sản phẩm/mẫu chưa hoàn thiện được giữ theo tham chiếu danh mục. API nạp metadata yêu cầu đăng nhập, tối đa 50 mục/lượt, có khóa transaction, mã chống tạo trùng và lịch sử từng mục. Không thêm dịch vụ, port, volume, Nginx hoặc tài khoản mới.
+
+## Cập nhật nhiều quy cách bán và hướng dẫn chọn
+
+Dùng cùng bộ cài PM2 cho cả hai app. Các trường mới nằm trong JSONB sản phẩm/settings, không đổi schema, không thêm database/volume/port. Mục cũ mặc định giá vốn cộng tỷ lệ và giữ đơn vị, giá, bước nhập hiện có; không có cập nhật hàng loạt suy diễn giá hay số cành.
+
+Thành phần mới có `pricingMode` (cost/fixed), `salePrice`, `quantityStep`, `branchesPerUnit`, `packageLabor`, `selectionGuide`; settings có `selectionGuides`. `lib/shared/product-selling.cjs` dùng chung cho công thức, bước số lượng và công cắm ở hai app. Các đường dẫn script `product-selling.js` và `selection-guidance.js` được Node phục vụ từ repo, không thêm alias Nginx. Snapshot đơn/báo giá cũ không bị sửa.
+
+Giá bán cố định có thể thiếu giá vốn; không hạ code về bản không hiểu `pricingMode: fixed`/`price: null` để ghi lại danh mục. Backup trước cập nhật như thường lệ. Kiểm tra sau cập nhật: combo cố định 300k không thành 390k khi tỷ lệ 30%; hàng kg nhập 0,5; số lượng sai bước bị chặn; sale và khách cùng tổng tiền; Excel có giá bán thực tế; sửa hướng dẫn rồi xem ở hai trang. Cách thiết lập và công trọn gói cho hoa chưa rõ số cành nằm trong [ADMIN.md](ADMIN.md).

@@ -1,6 +1,7 @@
 import type {Choice,Product,PotBaseRule,Settings,LaborMode,QuoteItem} from './types';
 
 import {productMissingWithBase} from './shared/catalog-readiness.cjs';
+import {validQuantity,priceEntries} from './shared/product-selling.cjs';
 export class ConfigurationError extends Error{}
 function fail(message:string):never{throw new ConfigurationError(message);}
 
@@ -10,7 +11,7 @@ export function configure(input:unknown,products:Product[],rules:PotBaseRule[],r
  for(const i of input){
   if(!i||typeof i.productId!=='string'||seen.has(i.productId))fail('Thành phần bị trùng hoặc không hợp lệ.');seen.add(i.productId);
   const p=products.find(p=>p.id===i.productId);if(!p||!p.active||p.f==='tt'||productMissingWithBase(p,products,rules).length)fail('Một lựa chọn đã ngừng nhận đặt. Hãy tải lại danh mục.');
-  const q=i.quantity;if(typeof q!=='number'||!Number.isFinite(q)||q<=0||q>10000||(['lan','chau','base'].includes(p.f)&&!Number.isInteger(q)))fail('Số lượng '+p.name+' không hợp lệ.');
+  const q=i.quantity;if(!validQuantity(p,q))fail('Số lượng '+p.name+' không hợp lệ.');
   choices.push({productId:p.id,quantity:q});
  }
  const pots=choices.filter(i=>products.find(p=>p.id===i.productId)!.f==='chau');
@@ -26,11 +27,11 @@ export function configure(input:unknown,products:Product[],rules:PotBaseRule[],r
 
 export function priceConfiguration(input:unknown,products:Product[],settings:Settings,rules:PotBaseRule[]=[],mode:LaborMode=settings.defaultLaborMode,requirePot=false){
  if(!['canh','goi'].includes(mode))fail('Cách tính công không hợp lệ.');
- const {choices,rule}=configure(input,products,rules,requirePot),factor=1+settings.markup/100;
- let componentCost=0;const branchCount=choices.reduce((n,i)=>n+(products.find(p=>p.id===i.productId)!.f==='lan'?i.quantity:0),0);
- const items:QuoteItem[]=choices.map(i=>{const p=products.find(p=>p.id===i.productId)!;const included=p.f==='base'&&rule?.pricing==='included';const unitCost=included?0:p.price!;componentCost+=unitCost*i.quantity;return {productId:p.id,name:p.name,img:p.img||'',quantity:i.quantity,unit:p.unit,group:p.f,unitPrice:Math.round(unitCost*factor),lineTotal:Math.round(unitCost*i.quantity*factor),...(p.f==='base'?{automatic:true,includedInPot:included}:{})};});
- const laborCost=mode==='goi'?settings.laborPackage:branchCount*settings.laborPerBranch;
- const cost=componentCost+laborCost,raw=Math.round(cost*factor),total=settings.round?Math.ceil(raw/settings.round)*settings.round:raw;
- if(!Number.isSafeInteger(total)||total<0)fail('Giá cấu hình vượt giới hạn.');
- return {total,cost,branchCount,choices,items,calculation:{componentCost,laborCost,laborMode:mode,branchCount,cost,markup:settings.markup,round:settings.round,raw,total,baseRule:rule||null,products:choices.map(i=>({product:products.find(p=>p.id===i.productId),quantity:i.quantity}))}};
+ const {choices,rule}=configure(input,products,rules,requirePot);
+ const entries=choices.map(i=>({product:products.find(p=>p.id===i.productId)!,quantity:i.quantity,included:products.find(p=>p.id===i.productId)!.f==='base'&&rule?.pricing==='included'}));
+ const priced=priceEntries(entries,settings,mode);
+ const items:QuoteItem[]=entries.map(({product:p,quantity,included},index)=>({productId:p.id,name:p.name,img:p.img||'',quantity,unit:p.unit,group:p.f,...priced.rows[index],...(p.f==='base'?{automatic:true,includedInPot:included}:{})}));
+ if(!Number.isSafeInteger(priced.total)||priced.total<0)fail('Giá cấu hình vượt giới hạn.');
+ const {rows,...calculation}=priced;
+ return {...priced,choices,items,calculation:{...calculation,markup:settings.markup,round:settings.round,baseRule:rule||null,products:entries.map(e=>({product:e.product,quantity:e.quantity}))}};
 }

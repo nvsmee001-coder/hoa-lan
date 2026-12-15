@@ -33,7 +33,7 @@ export function AdminOrderFields({order,savedStatus,field,onTransition,onComplet
  <OrderVisuals snapshot={order.snapshot} pricing={order.pricing_snapshot} products={catalog?.products} recipes={catalog?.recipes}/>
  {order.snapshot.recipePricing&&<section className="admin-order-price"><strong>{order.snapshot.recipePricing.name}</strong><RecipePriceBreakdown quote={order.snapshot}/></section>}
  <AdminRequestBrief order={order} field={field} section="brief"/>
-   {order.pricing_snapshot?.laborCost!=null&&<details className="internal-pricing"><summary>Định giá nội bộ tại thời điểm nhận</summary><p>Vốn thành phần: {money(order.pricing_snapshot.componentCost)}</p><p>Công hoàn thiện: {money(order.pricing_snapshot.laborCost)}</p><p>Số cành: {order.pricing_snapshot.branchCount}</p><p>Tỷ lệ cộng: {order.pricing_snapshot.markup}%</p><p>Cách tính công: {order.pricing_snapshot.laborMode==='goi'?'Trọn gói':'Theo cành'}</p></details>}
+   {order.pricing_snapshot?.laborCost!=null&&<details className="internal-pricing"><summary>Định giá nội bộ tại thời điểm nhận</summary><p>Vốn thành phần: {order.pricing_snapshot.costKnown===false?'Chưa đủ giá vốn':money(order.pricing_snapshot.componentCost)}</p><p>Công hoàn thiện: {money(order.pricing_snapshot.laborCost)}</p><p>Số cành: {order.pricing_snapshot.branchCountKnown===false?'Theo quy cách bán, chưa xác định số cành':order.pricing_snapshot.branchCount}</p><p>Tỷ lệ cộng: {order.pricing_snapshot.markup}%</p><p>Cách tính công: {order.pricing_snapshot.laborMode==='goi'?'Trọn gói':'Theo cành'}</p></details>}
 
  </div>
  <div className="order-tab-panel" id="order-panel-progress" data-order-panel="progress" role="tabpanel" aria-labelledby="order-tab-progress" hidden={active!=='progress'}>

@@ -190,3 +190,9 @@ Tài liệu công cụ: [PM2 ecosystem](https://pm2.keymetrics.io/docs/usage/app
 Tiếp tục dùng `git pull --ff-only origin main && bash deploy/start-pm2.sh`; không sửa Nginx hay database dự án khác. Migration 9 thêm bảng chống tạo trùng khi nạp ảnh, cho phép tên/giá sản phẩm còn trống. Không reset dữ liệu và không tự gán giá 0 cho ảnh mới. Giữ backup database và media cùng đợt.
 
 Kiểm tra: admin nạp nhiều file/link → mỗi ảnh có mã, nhãn thiếu thông tin và xuất hiện trong bộ đếm tổng quan → lưu từng phần vẫn chưa hiện ở hai trang → bổ sung đủ dữ liệu thì hiện → bấm ẩn rồi sửa tiếp phải giữ ẩn. Mẫu cũng dùng luồng này; thành phần thiếu dữ liệu làm mẫu chưa đủ để bán. Hướng dẫn chi tiết ở [ADMIN.md](hoa-lan-shop/ADMIN.md). Ảnh của nháp vẫn thuộc danh mục và được giữ, không bị dọn như ảnh chưa sử dụng.
+
+## 9. Nhiều đơn vị bán, giá combo và hướng dẫn chọn
+
+Tiếp tục cập nhật cả hai app bằng bộ cài PM2. Tính năng dùng trường JSONB tùy chọn và module tính giá chung, không thêm schema/dịch vụ. Dữ liệu cũ giữ nguyên. Admin chọn giá vốn cộng tỷ lệ hoặc giá bán cố định, đơn vị riêng và bước số lượng; mỗi quy cách là một mục riêng. Hoa chưa xác định được số cành cần chọn công trọn gói; không tự đổi kg/cây thành cành.
+
+Kiểm tra giá combo, lượng kg lẻ và Excel; đối chiếu tổng tiền nội bộ/khách. Hướng dẫn chọn theo nhóm/sản phẩm sửa trong admin và dùng chung hai trang. Chi tiết ở [ADMIN.md](hoa-lan-shop/ADMIN.md). Backup vẫn giữ database và media cùng đợt; không dùng code cũ không hiểu giá cố định để ghi lại danh mục đã cấu hình theo chế độ mới.

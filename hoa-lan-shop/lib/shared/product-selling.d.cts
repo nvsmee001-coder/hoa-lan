@@ -1,0 +1,9 @@
+export const unitOptions:string[];
+export function fixed(product:any):boolean;
+export function inputStep(product:any):number|'any';
+export function increment(product:any):number;
+export function validQuantity(product:any,quantity:unknown,zero?:boolean):boolean;
+export function branches(product:any):number|null;
+export function flowerCounts(entries:{product:any;quantity:number}[]):{branchCount:number;branchCountKnown:boolean;hasMainFlowers:boolean};
+export function unitPrice(product:any,markup:number):number;
+export function priceEntries(entries:{product:any;quantity:number;included?:boolean}[],settings:any,mode:string):{branchCount:number;branchCountKnown:boolean;hasMainFlowers:boolean;total:number;cost:number;costKnown:boolean;regularCost:number;fixedTotal:number;componentCost:number;laborCost:number;laborMode:string;laborUnitPrice:number;laborQuantity:number;raw:number;rows:{unitPrice:number;lineTotal:number}[]};

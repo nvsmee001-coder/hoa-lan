@@ -1,7 +1,7 @@
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./hoa-lan-shop/lib/shared/recipe-adjustment.cjs'),require('./hoa-lan-shop/lib/shared/images.cjs'));
-  else root.LanPricing = factory(root.LanRecipePricing,root.LanImages);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (recipeEngine,images) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./hoa-lan-shop/lib/shared/recipe-adjustment.cjs'),require('./hoa-lan-shop/lib/shared/images.cjs'),require('./hoa-lan-shop/lib/shared/product-selling.cjs'));
+  else root.LanPricing = factory(root.LanRecipePricing,root.LanImages,root.LanProductSelling);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (recipeEngine,images,selling) {
   'use strict';
   const groups = ['lan', 'chau', 'tt', 'go', 'decor', 'base'];
   const fail = message => { throw new Error(message); };
@@ -19,7 +19,7 @@
       ids.add(p.id);
       const name = text(p.name, 150), unit = text(p.unit, 30);
       if (!name || !unit) fail('Cần nhập tên và đơn vị sản phẩm.');
-      return {id:p.id, f:p.f, name, unit, price:number(p.price, 'Đơn giá', 1e9, true), img:imageUrl(p.img), description:text(p.description, 2000), color:text(p.color, 80), size:text(p.size, 150), active:p.active !== false};
+      return {id:p.id, f:p.f, name, unit, price:p.price==null&&selling.fixed(p)?null:number(p.price, 'Đơn giá', 1e9, true),pricingMode:p.pricingMode||'cost',salePrice:selling.fixed(p)?number(p.salePrice,'Giá bán cố định',1e9,true):p.salePrice,quantityStep:p.quantityStep,branchesPerUnit:p.branchesPerUnit,packageLabor:p.packageLabor,selectionGuide:text(p.selectionGuide,2000), img:imageUrl(p.img), description:text(p.description, 2000), color:text(p.color, 80), size:text(p.size, 150), active:p.active !== false};
     });
     const s = input.settings;
     const settings = {shopName:text(s.shopName, 100) || 'Tính giá chậu lan', markup:number(s.markup, 'Tỷ lệ cộng trên vốn', 1000), round:number(s.round, 'Bước làm tròn', 1e7, true), laborPerPlant:number(s.laborPerPlant, 'Công mỗi cây', 1e9, true), laborPackage:number(s.laborPackage, 'Công trọn gói', 1e9, true)};
@@ -30,15 +30,11 @@
     return {lines:Object.fromEntries(groups.map(f=>[f,[]])),cong:{mode,auto:true,qty:0,price:mode==='goi'?settings.laborPackage:settings.laborPerPlant},markup:settings.markup,round:settings.round,customer:'',name:'',note:''};
   }
   function calculate(q,catalog) {
-    const sub = {};
-    for (const f of groups) sub[f] = (q.lines[f]||[]).reduce((sum, l) => sum + l.qty * l.price, 0);
-    const lanQty = q.lines.lan.reduce((sum,l) => sum + l.qty, 0);
-    const congQty = q.cong.mode === 'goi' ? 1 : lanQty;
-    sub.cong = congQty * q.cong.price;
-    const cost = Object.values(sub).reduce((sum,n) => sum + n, 0);
-    const raw = Math.round(cost * (1 + q.markup / 100));
-    const sell = q.round > 0 ? Math.ceil(raw / q.round) * q.round : raw;
-    const result={sub, lanQty, congQty, cost, raw, sell, profit:sell-cost};
+    const entries=groups.flatMap(f=>(q.lines[f]||[]).map(l=>{const source=catalog?.products?.find(p=>p.id===l.lid),product={...source,...l,id:l.lid,f,unit:l.unit||source?.unit};if(f==='lan'&&!catalog?.sharedDatabase&&!product.packageLabor&&product.branchesPerUnit==null)product.branchesPerUnit=1;return {product,quantity:l.qty,included:!!l.includedInPot};}));
+    const settings={...catalog?.settings,markup:q.markup,round:q.round,laborPerBranch:q.cong.mode==='canh'?q.cong.price:catalog?.settings?.laborPerPlant||0,laborPackage:q.cong.mode==='goi'?q.cong.price:catalog?.settings?.laborPackage||0};
+    const priced=selling.priceEntries(entries,settings,q.cong.mode),sub=Object.fromEntries(groups.map(f=>[f,entries.filter(e=>e.product.f===f).reduce((sum,e)=>sum+(e.product.price??0)*e.quantity,0)]));sub.cong=priced.laborCost;
+    const {cost,raw,total:sell}=priced,lanQty=priced.branchCount,congQty=priced.laborQuantity;
+    const result={...priced,sub,lanQty,congQty,cost,raw,sell,profit:priced.costKnown?sell-cost:null};
     if(catalog?.centralAdmin&&q.recipeId){
       const recipe=(catalog.recipes||[]).find(r=>r.id===q.recipeId&&(r.staffPublished??r.published));
       if(!recipe)fail('Mẫu đã ẩn hoặc thay đổi. Bỏ áp giá mẫu để tính riêng theo thành phần.');
@@ -47,9 +43,9 @@
       for(const item of recipe.items){const p=catalog.products.find(p=>p.id===item.productId);if(!p)fail('Thành phần mẫu đã thay đổi.');normal.lines[p.f].push({lid:p.id,qty:item.quantity});}
       const baseline=quoteFromCatalog(normal,catalog);
       const choices=value=>groups.flatMap(f=>(value.lines[f]||[]).map(l=>({productId:l.lid,quantity:l.qty})));
-      const priced=recipeEngine.applyRecipePrice({total:sell,cost,branchCount:lanQty,choices:choices(q),calculation:{...result,laborMode:q.cong.mode}},
-        {total:baseline.sell,cost:baseline.cost,branchCount:baseline.lanQty,choices:choices(baseline),calculation:{...baseline}},recipe,catalog.products);
-      return {...result,sell:priced.total,profit:priced.total-cost,recipePricing:priced.recipePricing,calculation:priced.calculation};
+      const bundled=recipeEngine.applyRecipePrice({...priced,total:sell,cost,branchCount:lanQty,choices:choices(q),calculation:{...result,laborMode:q.cong.mode}},
+        {hasMainFlowers:baseline.hasMainFlowers,branchCountKnown:baseline.branchCountKnown,total:baseline.sell,cost:baseline.cost,branchCount:baseline.lanQty,choices:choices(baseline),calculation:{...baseline}},recipe,catalog.products);
+      return {...result,sell:bundled.total,profit:result.costKnown?bundled.total-cost:null,recipePricing:bundled.recipePricing,calculation:bundled.calculation};
     }
     return result;
   }
@@ -66,10 +62,11 @@
         const p = products.get(l?.lid);
         if (!p || p.f !== f || seen.has(p.id)) fail('Sản phẩm đã ngừng bán hoặc không có trong bảng giá. Hãy cập nhật bảng giá.');
         seen.add(p.id);
-        const qty = number(l.qty, 'Số lượng ' + p.name, 10000, ['lan','chau','base'].includes(f));
+        const qty = number(l.qty, 'Số lượng ' + p.name, 10000);
+        if(!selling.validQuantity(p,qty))fail('Số lượng '+p.name+' cần theo đúng bước và đơn vị bán.');
         if (!qty) fail('Số lượng phải lớn hơn 0.');
         count++;
-        return {lid:p.id, name:p.name, unit:p.unit, price:p.price, img:p.img, qty};
+        return {lid:p.id, name:p.name, unit:p.unit, price:p.price, img:p.img, pricingMode:p.pricingMode,salePrice:p.salePrice,quantityStep:p.quantityStep,branchesPerUnit:p.branchesPerUnit,packageLabor:p.packageLabor, qty};
       });
     }
     if(catalog.sharedDatabase){
@@ -78,7 +75,7 @@
       if(q.lines.base.some(l=>!rule||l.lid!==rule.baseId||l.qty!==1))fail('Đế phải đi cùng đúng chậu đã chọn.');
       if(rule){
         const base=products.get(rule.baseId);if(!base||base.f!=='base')fail('Đế bắt buộc đang ngừng nhận đặt.');
-        q.lines.base=[{lid:base.id,name:base.name,unit:base.unit,img:base.img,qty:1,price:rule.pricing==='included'?0:base.price,automatic:true,includedInPot:rule.pricing==='included'}];
+        q.lines.base=[{lid:base.id,name:base.name,unit:base.unit,img:base.img,pricingMode:base.pricingMode,salePrice:base.salePrice,quantityStep:base.quantityStep,qty:1,price:rule.pricing==='included'?0:base.price,automatic:true,includedInPot:rule.pricing==='included'}];
       }
     }
     if (!count) fail('Hãy chọn ít nhất một sản phẩm.');
@@ -86,10 +83,10 @@
     const recipe=catalog.centralAdmin&&input.recipeId&&(catalog.recipes||[]).find(r=>r.id===input.recipeId&&(r.staffPublished??r.published));
     if(catalog.centralAdmin&&input.recipeId&&!recipe)fail('Mẫu đã ẩn hoặc thay đổi. Bỏ áp giá mẫu để tính riêng.');
     if(recipe)q.recipeId=recipe.id;
-    q.cong.mode = recipe?recipe.laborMode:input.cong.mode;
+    q.cong.mode = q.lines.lan.some(l=>l.packageLabor)?'goi':recipe?recipe.laborMode:input.cong.mode;
     q.cong.price = q.cong.mode === 'goi' ? catalog.settings.laborPackage : catalog.settings.laborPerPlant;
     q.customer = text(input.customer, 150); q.name = text(input.name, 150); q.note = text(input.note, 2000);
     return {...q, ...calculate(q,catalog)};
   }
-  return {groups, imageUrl, validateCatalog, blank, calculate, quoteFromCatalog};
+  return {groups, selling, imageUrl, validateCatalog, blank, calculate, quoteFromCatalog};
 });

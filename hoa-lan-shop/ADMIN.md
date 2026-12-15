@@ -115,13 +115,38 @@ Mỗi mục nạp thành công được lưu ngay vào database. Nếu một ả
 
 | Loại | Thông tin tối thiểu để hiện | Có thể để trống |
 | --- | --- | --- |
-| Thành phần | Tên, nhóm, đơn vị bán, giá vốn hợp lệ; nếu có đế bắt buộc thì đế cũng đủ thông tin | Ảnh, mô tả, màu, kích thước |
+| Thành phần | Tên, nhóm, đơn vị bán và giá phù hợp cách tính (vốn hoặc bán cố định); nếu có đế bắt buộc thì đế cũng đủ thông tin | Ảnh, mô tả, màu, kích thước |
 | Mẫu chậu | Tên, ít nhất một cành hoa chính, đúng một chậu/bình, số lượng hợp lệ và đủ dữ liệu của các thành phần/đế để tính giá | Ảnh, mô tả, dịp sử dụng, vị trí đặt, giá bán trọn mẫu |
 
-Hoa tự dùng đơn vị **cành**, chậu/đế dùng **cái**. Gỗ và decor nhập đơn vị thực tế. Giá **chưa nhập** khác với **0 đồng** đã chủ động nhập. Giá trọn mẫu để trống thì tính theo thành phần và công; không tạo sản phẩm miễn phí từ một ô giá trống.
+Hoa cũ mặc định đơn vị **cành**; có thể cấu hình quy cách khác theo mục Quy cách bán bên dưới. Chậu/đế dùng **cái**. Gỗ và decor nhập đơn vị thực tế. Giá **chưa nhập** khác với **0 đồng** đã chủ động nhập. Giá trọn mẫu để trống thì tính theo thành phần và công; không tạo sản phẩm miễn phí từ một ô giá trống.
 
 Admin vẫn lưu được khi thiếu dữ liệu tối thiểu. Nhãn **Thiếu thông tin cần thiết** liệt kê cụ thể; tổng quan có hai bộ đếm thành phần và mẫu thiếu thông tin, bấm để lọc đúng nhóm. Bộ lọc tình trạng cũng có **Thiếu thông tin cần thiết**. Dữ liệu này không lọt vào danh mục khách hoặc luồng chọn/tính giá nội bộ. Mẫu có thành phần thiếu thông tin cũng bị giữ lại, kể cả khi mẫu có giá trọn riêng.
 
 Ảnh nạp mới mặc định bật **tự hiển thị khi đủ thông tin**. Bổ sung đủ và bấm **Lưu thay đổi** thì hiện ngay, không cần bước duyệt. Nút **Tắt tự hiển thị / Ẩn khỏi trang khách** lưu trạng thái ẩn; các lần bổ sung sau vẫn giữ ẩn cho đến khi bật lại. Mẫu có công tắc riêng cho khách và sale. Thành phần dùng công tắc nhận đặt chung hiện có, tắt sẽ ẩn ở cả hai trang.
 
 Ảnh trong bản nháp hoặc mục tạm ẩn vẫn được giữ vì đã thuộc danh mục, không bị dọn sau 30 ngày như ảnh tải lên chưa gắn vào đâu. Nạp, bổ sung và đổi trạng thái hiển thị đều có lịch sử. Xóa mục vẫn giữ quy tắc bảo vệ liên kết và đơn cũ như trên.
+
+## Quy cách bán, combo và đơn vị tính
+
+Trong mỗi thành phần, khối **Quy cách bán & cách tính giá** cho chọn:
+
+| Cách tính | Dữ liệu bắt buộc về giá | Khách thấy |
+| --- | --- | --- |
+| Giá vốn cộng tỷ lệ chung | Giá vốn cho một đơn vị bán | Giá vốn × (1 + tỷ lệ), không thấy vốn hoặc tỷ lệ |
+| Giá bán cố định | Giá bán cho một đơn vị; giá vốn tùy chọn | Đúng giá bán đã nhập cho thành phần, không cộng tỷ lệ lần nữa |
+
+Ví dụ minh họa: combo decor giá bán cố định 300.000 đ/bộ thì một bộ vẫn là 300.000 đ, kể cả tỷ lệ chung là 30%. Nếu chọn **Giá vốn cộng tỷ lệ** và nhập vốn 300.000 đ thì giá thành phần là 390.000 đ. Tên “Combo 300k” không tự quyết định cách tính; admin phải nhập chế độ và giá. Công cắm vẫn được tính cho cả chậu, và giá tổng vẫn áp dụng bước làm tròn đã cài. Giá mẫu chậu trọn gói tiếp tục giữ quy tắc giá mẫu cộng/trừ phần thay đổi.
+
+**Đơn vị bán** có gợi ý cành, cây, kg, bộ, gói, cái, bó, mét; cũng có thể gõ đơn vị riêng. Mỗi quy cách là một mục riêng có giá/ảnh/mô tả riêng, ví dụ “Hoa A — theo cành” và “Hoa A — theo cây”. Hệ thống không tự chia giá hoặc đổi đơn vị giữa hai mục. Chậu/đế vẫn dùng cái, chậu vẫn chỉ chọn đúng một.
+
+**Bước số lượng** quy định lượng bán: 1 cho nguyên bộ/cây, 0,1 cho kg theo lạng, 0,001 nếu cần tới gram. Nút tăng/giảm trên hai trang dùng cùng bước. Server từ chối lượng không đúng bước. Có thể nhập tối đa sáu chữ số thập phân, bước nhỏ nhất 0,000001. Mục cũ chưa có thiết lập bước giữ quy tắc nhập trước đây; đổi đơn vị trong editor sẽ gợi ý bước 0,1 cho kg và 1 cho đơn vị khác, sau đó admin chỉnh lại được.
+
+Hoa bán theo **cành** mặc định một đơn vị là một cành. Bán theo cây/bó/quy cách khác: nhập **Số cành trong một đơn vị bán** để tính công theo số cành thực tế. Nếu số cành không cố định, chẳng hạn bán hoa theo kg, bật **Chọn hoa này thì dùng công cắm trọn gói**; cấu hình có hoa này dùng mức công trọn gói trong Giá hoàn thiện. Không có cả số cành lẫn lựa chọn công trọn gói thì thành phần chưa đủ thông tin, tiếp tục giữ nháp. Mẫu có giới hạn số cành cần quy cách xác định được số cành; không tự dùng số kg như số cành.
+
+Combo giá cố định thiếu vốn vẫn được bán; nội bộ ghi **Chưa đủ giá vốn**, chưa tính lãi. Đơn/báo giá giữ giá, đơn vị và cấu hình lúc lưu. Excel của báo giá có combo/giá mẫu/quy đổi cành giữ giá tại lúc lập, có chú thích tính lại trên web rồi xuất lại nếu muốn sửa; báo giá chỉ theo công thức cũ vẫn giữ Excel có công thức.
+
+## Hướng dẫn chọn ngắn gọn
+
+Trong **Giá hoàn thiện → Hướng dẫn chọn thành phần**, sửa vài câu cho từng nhóm chậu, hoa, lũa và decor; để trống để ẩn nhóm đó. Trang khách đặt lời nhắc ngay cạnh nhóm lựa chọn; trang nội bộ dùng cùng nội dung.
+
+Trong từng sản phẩm có **Gợi ý chọn / một đơn vị gồm những gì**. Với combo, ghi rõ một bộ gồm gì; với hàng kg, ghi cách chọn khối lượng hoặc quy cách thực tế. Nội dung này hiện ở phần Gợi ý chọn/chi tiết ảnh, không phải một bước bắt buộc trước khi đặt. Không ghi giá vốn hoặc tỷ lệ nội bộ vào nội dung công khai.
