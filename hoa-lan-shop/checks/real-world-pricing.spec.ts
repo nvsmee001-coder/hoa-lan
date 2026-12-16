@@ -4,13 +4,14 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {closeDatabase} from '../lib/db';
+import {database,closeDatabase} from '../lib/db';
 import * as shop from '../lib/shop';
 import {readCart,writeCart} from '../lib/draft';
 import {calculateWholesale,calculateQuickPot,defaultWholesale,defaultQuickEstimate} from '../lib/shared/pricing-tables.cjs';
 
 const require=createRequire(import.meta.url);
 const Pricing=require('../../pricing.js');
+const {importExcelDemo,EXCEL_PRODUCTS}=require('../../scripts/import-excel-demo.js');
 
 async function temporary(t:any){
  const dir=await mkdtemp(path.join(os.tmpdir(),'orchid-real-pricing-'));
@@ -137,4 +138,45 @@ test('Bảng giá sỉ, điều kiện đặt trước, ma trận ước tính l
  const walkinTracked=await shop.publicOrder(walkinRes.token);
  assert.equal(walkinTracked!.quote.totalMin,3800000);
  assert.equal(walkinTracked!.quote.totalMax,4000000);
+});
+
+test('Script nạp dữ liệu Excel an toàn, idempotent, không đè ảnh admin và hiển thị đủ 17 mục trên trang khách',async t=>{
+ await temporary(t);
+ const db=await database();
+ const first=await importExcelDemo(db);
+ assert.equal(first.inserted,EXCEL_PRODUCTS.length);
+ assert.equal(first.skipped,0);
+
+ // All 17 imported items appear publicly despite empty images / general names / quote-only pricing
+ const pub=await shop.publicCatalog();
+ assertPublic(pub);
+ for(const item of EXCEL_PRODUCTS){
+  const found=pub.products.find(p=>p.id===item.id);
+  assert.ok(found,'Missing public Excel item: '+item.id);
+  assert.equal(found!.available,true);
+ }
+
+ // Exact Excel math: 7 cành Hoa lan lên chậu + 1 Chậu vừa = 2.460.000 - 3.950.000 (with round=0)
+ await save('settings',{...(await shop.internal()).settings,round:0});
+ const d=await shop.internal();
+ const q=await shop.createQuote({items:[{productId:'xl_lan_len_chau',quantity:7},{productId:'xl_chau_vua',quantity:1}],revision:d.settings.revision});
+ assert.equal(q.totalMin,2460000);
+ assert.equal(q.totalMax,3950000);
+
+ // Admin uploads a real photo to xl_chau_nho; re-running import preserves it (both default and --overwrite)
+ const smallPot=d.products.find(p=>p.id==='xl_chau_nho')!;
+ await save('product',{...smallPot,img:'https://example.test/chau-nho-real.jpg'});
+ const second=await importExcelDemo(db);
+ assert.equal(second.inserted,0);
+ assert.equal(second.skipped,EXCEL_PRODUCTS.length);
+ assert.equal((await shop.internal()).products.find(p=>p.id==='xl_chau_nho')!.img,'https://example.test/chau-nho-real.jpg');
+
+ const forced=await importExcelDemo(db,{overwrite:true,hideOldSeed:true});
+ assert.equal(forced.updated,EXCEL_PRODUCTS.length);
+ assert.ok(forced.hiddenOld>0);
+ assert.equal((await shop.internal()).products.find(p=>p.id==='xl_chau_nho')!.img,'https://example.test/chau-nho-real.jpg');
+ // Old products were hidden (not deleted), only xl_* remain active publicly
+ const pubAfterHide=await shop.publicCatalog();
+ assert.equal(pubAfterHide.products.length,EXCEL_PRODUCTS.length);
+ assert.ok((await shop.internal()).products.some(p=>p.id==='s1'&&p.active===false));
 });
