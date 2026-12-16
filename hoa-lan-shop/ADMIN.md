@@ -71,7 +71,7 @@ Khách nhận liên kết riêng để theo dõi; không cần tạo tài khoả
 
 Sửa giá, quy tắc đế hoặc thông số sẽ tăng phiên bản bảng giá. Báo giá khách đang xem cần cập nhật trước khi gửi; yêu cầu đã gửi giữ nguyên.
 
-Nút **Xóa sản phẩm/Xóa mẫu chậu** bỏ mục khỏi danh mục, giữ bản lưu và lịch sử, không sửa đơn cũ. Sản phẩm đang nằm trong mẫu hoặc đế đang được chậu dùng cần bỏ liên kết trước khi xóa; cũng có thể tắt nhận đặt để ẩn. Mã đã xóa không được dùng lại cho hàng mới.
+Nút **Ẩn** và **Xóa** được đặt cạnh nhau ngay trên từng dòng sản phẩm (và trong khung biên tập) để quản trị viên quyết định nhanh nên tạm ẩn hay xóa hẳn. Xóa sản phẩm/mẫu chậu chỉ cần xác nhận một lần (không yêu cầu gỡ khỏi mẫu hay bỏ liên kết đế trước): mục bị bỏ ngay khỏi danh mục khách và sale, mẫu chậu có chứa sản phẩm đó tự ẩn khỏi trang khách cho đến khi cập nhật thành phần, đế đang gắn chậu được tự gỡ liên kết; toàn bộ đơn hàng cũ (hồ sơ đã đặt) và lịch sử vẫn được giữ nguyên. Mã đã xóa không được dùng lại cho hàng mới.
 
 ## Lịch sử chỉnh sửa
 
@@ -124,7 +124,7 @@ Admin vẫn lưu được khi thiếu dữ liệu tối thiểu. Nhãn **Thiếu
 
 Ảnh nạp mới mặc định bật **tự hiển thị khi đủ thông tin**. Bổ sung đủ và bấm **Lưu thay đổi** thì hiện ngay, không cần bước duyệt. Nút **Tắt tự hiển thị / Ẩn khỏi trang khách** lưu trạng thái ẩn; các lần bổ sung sau vẫn giữ ẩn cho đến khi bật lại. Mẫu có công tắc riêng cho khách và sale. Thành phần dùng công tắc nhận đặt chung hiện có, tắt sẽ ẩn ở cả hai trang.
 
-Ảnh trong bản nháp hoặc mục tạm ẩn vẫn được giữ vì đã thuộc danh mục, không bị dọn sau 30 ngày như ảnh tải lên chưa gắn vào đâu. Nạp, bổ sung và đổi trạng thái hiển thị đều có lịch sử. Xóa mục vẫn giữ quy tắc bảo vệ liên kết và đơn cũ như trên.
+Ảnh trong bản nháp hoặc mục tạm ẩn vẫn được giữ vì đã thuộc danh mục, không bị dọn sau 30 ngày như ảnh tải lên chưa gắn vào đâu. Nạp, bổ sung và đổi trạng thái hiển thị đều có lịch sử. Xóa mục luôn giữ nguyên đơn hàng cũ và lịch sử chỉnh sửa.
 
 ## Quy cách bán, combo và đơn vị tính
 

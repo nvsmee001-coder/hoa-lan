@@ -113,17 +113,13 @@ export async function deleteCatalog(input:Record<string,any>){return(await datab
  if(!['product','recipe'].includes(input.kind))fail('Chỉ xóa sản phẩm hoặc mẫu chậu.');
  const id=clean(input.id,'Mã mục',80),kind=input.kind as 'product'|'recipe',old=kind==='product'?d.products.find(p=>p.id===id):d.recipes.find(r=>r.id===id);
  if(!old)fail('Không tìm thấy mục cần xóa.',404);
+ let affectedRecipes:{id:string;name:string}[]=[];
  if(kind==='product'){
-  if(d.baseRules.some(r=>r.baseId===id))fail('Đế đang được chậu sử dụng. Bỏ liên kết đế trước khi xóa.');
-  const used=d.recipes.filter(r=>r.items.some(i=>i.productId===id));
-  if(used.length)fail('Sản phẩm đang nằm trong mẫu: '+used.map(r=>r.name).join(', ')+'. Hãy bỏ khỏi mẫu trước, hoặc ẩn sản phẩm.');
-  const centralized=(await c.query('SELECT version FROM migrations WHERE version=6')).rows.length>0;
-  const internal=centralized?[]:(await c.query<{data:any}>("SELECT data FROM internal_documents WHERE name='templates.json'")).rows[0]?.data.items||[];
-  if(internal.some((r:any)=>r.lines.some((i:any)=>i.productId===id)))fail('Sản phẩm đang nằm trong mẫu nội bộ. Bỏ khỏi mẫu trước khi xóa, hoặc tắt nhận đặt.');
-  await c.query('DELETE FROM pot_base_rules WHERE pot_id=$1',[id]);
+  affectedRecipes=d.recipes.filter(r=>r.items.some(i=>i.productId===id)).map(r=>({id:r.id,name:r.name||r.id}));
+  await c.query('DELETE FROM pot_base_rules WHERE pot_id=$1 OR base_id=$1',[id]);
  }
  await c.query('UPDATE '+(kind==='product'?'products':'recipes')+' SET data=$2::jsonb WHERE id=$1',[id,JSON.stringify({...old,deletedAt:new Date().toISOString(),...(kind==='product'?{active:false}:{published:false})})]);
- await c.query("UPDATE settings SET data=jsonb_set(data,'{revision}',to_jsonb($1::integer)) WHERE id=1",[d.settings.revision+1]);
- await recordAudit(c,{entity:kind,id,name:old.name,operation:'delete',action:kind==='product'?'Xóa sản phẩm':'Xóa mẫu chậu',before:{...old,...(kind==='product'?{baseRule:d.baseRules.find(r=>r.potId===id)||null}:{})}});
- return {ok:true};
+ await c.query("UPDATE settings SET data=jsonb_set(jsonb_set(data,'{revision}',to_jsonb($1::integer)),'{sharedUpdatedAt}',to_jsonb($2::bigint)) WHERE id=1",[d.settings.revision+1,Date.now()]);
+ await recordAudit(c,{entity:kind,id,name:old.name||id,operation:'delete',action:kind==='product'?'Xóa sản phẩm':'Xóa mẫu chậu',before:{...old,...(kind==='product'?{baseRule:d.baseRules.find(r=>r.potId===id)||null}:{})}});
+ return {ok:true,affectedRecipes};
 });}

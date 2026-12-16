@@ -49,6 +49,6 @@ test('PostgreSQL chung: nhập một lần, một admin, bảng giá chung và g
  assert.equal((await legacyStore.importLegacy({db,dataDir:dir})).alreadyImported,true);
  assert.deepEqual((await request('/api/quotes')).data.find((q:any)=>q.id===historical.id),historical);
  assert.equal(JSON.parse(await readFile(path.join(dir,'catalog.json'),'utf8')).products[0].price,234567);
- const oldTemplates=(await request('/api/templates')).data;const required=oldTemplates.items[0].lines[0].productId;d=await shop.internal();await assert.rejects(()=>shop.deleteCatalog({kind:'product',id:required,revision:d.settings.revision}));
+ const oldTemplates=(await request('/api/templates')).data;const required=oldTemplates.items[0].lines[0].productId;d=await shop.internal();const deletedRequired=await shop.deleteCatalog({kind:'product',id:required,revision:d.settings.revision});assert.ok(deletedRequired.affectedRecipes.length>0);assert.equal((await request('/api/catalog')).data.products.some((p:any)=>p.id===required),false);assert.equal((await request('/api/templates')).data.items.some((r:any)=>r.id===oldTemplates.items[0].id),false);assert.deepEqual((await request('/api/quotes')).data.find((q:any)=>q.id===historical.id),historical);
  assert.equal((await request('/api/admin/password','PUT',{currentPassword:'old-admin-pass',newPassword:'internal-new-pass'})).response.status,410);assert.ok(await shop.login('1111'));assert.deepEqual(await adapter.read('admin.json'),admin);
 });
