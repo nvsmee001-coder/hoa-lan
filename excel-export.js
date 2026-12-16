@@ -13,14 +13,24 @@ function writeConfiguredQuote(ws,q){
  ws.mergeCells('A2:H2');ws.getCell('A2').value=(q.code||'')+' · '+(q.customer||'Khách lẻ')+' · '+(q.name||'');
  ws.mergeCells('A3:H3');ws.getCell('A3').value='Giá tại thời điểm lập. Mỗi quy cách có giá riêng; muốn sửa thành phần hoặc số lượng, tính lại trên web rồi xuất lại.';ws.getCell('A3').alignment={wrapText:true};ws.getRow(3).height=36;
  ws.getRow(5).values=['STT','Thành phần','Đơn vị','Số lượng','Giá bán / đơn vị','Tiền thành phần','Cách tính',''];ws.getRow(5).font={bold:true};let row=6,index=1;
- for(const f of F.filter(f=>f.k!=='cong'))for(const line of q.lines[f.k]||[]){const fixed=line.pricingMode==='fixed',price=line.includedInPot?0:fixed?line.salePrice:Math.round(line.price*(1+q.markup/100));ws.getRow(row++).values=[index++,line.name,line.unit,line.qty,price,Math.round(line.includedInPot?0:fixed?price*line.qty:line.price*line.qty*(1+q.markup/100)),line.includedInPot?'Đã gộp trong chậu':fixed?'Giá bán cố định':'Giá vốn cộng tỷ lệ',''];}
- ws.getRow(row++).values=['','Công hoàn thiện',c.laborMode==='goi'?'gói':'cành',c.laborQuantity??c.congQty,Math.round((c.laborUnitPrice??q.cong.price)*(1+q.markup/100)),Math.round(c.sub.cong*(1+q.markup/100)),'Đã cộng tỷ lệ',''];
- const cost=row++;ws.getRow(cost).values=['','Giá vốn',null,null,null,c.costKnown===false?'Chưa đủ giá vốn':c.cost];const sell=row++;ws.getRow(sell).values=['','GIÁ BÁN HOÀN THIỆN',null,null,null,c.sell];ws.getRow(sell).font={bold:true,size:13};const profit=row++;ws.getRow(profit).values=['','Lợi nhuận',null,null,null,c.costKnown===false?'Chưa đủ giá vốn':c.profit];
+ const fmtR=(a,b)=>a==null&&b==null?'Liên hệ báo giá':a===b||b==null?Math.round(a):Math.round(a).toLocaleString('vi-VN')+' – '+Math.round(b).toLocaleString('vi-VN')+' đ';
+ for(const f of F.filter(f=>f.k!=='cong'))for(const line of q.lines[f.k]||[]){
+  const mode=line.pricingMode||'cost';
+  if(line.includedInPot){ws.getRow(row++).values=[index++,line.name,line.unit,line.qty,0,0,'Đã gộp trong chậu',''];continue;}
+  if(mode==='quote'){ws.getRow(row++).values=[index++,line.name,line.unit,line.qty,'Liên hệ báo giá','Báo giá riêng','Liên hệ báo giá',''];continue;}
+  if(mode==='range'){ws.getRow(row++).values=[index++,line.name,line.unit,line.qty,fmtR(line.salePriceMin,line.salePriceMax),fmtR(line.salePriceMin*line.qty,line.salePriceMax*line.qty),'Khung giá bán',''];continue;}
+  const fixed=mode==='fixed',price=fixed?line.salePrice:Math.round(line.price*(1+q.markup/100));
+  ws.getRow(row++).values=[index++,line.name,line.unit,line.qty,price,Math.round(fixed?price*line.qty:line.price*line.qty*(1+q.markup/100)),fixed?'Giá bán cố định':'Giá vốn cộng tỷ lệ',''];
+ }
+ ws.getRow(row++).values=['','Công hoàn thiện',c.laborMode==='goi'?'gói':'cành',c.laborQuantity??c.congQty,Math.round((c.laborUnitPrice??q.cong.price)*(1+q.markup/100)),Math.round(c.sub.cong*(1+q.markup/100)),c.allFlowersIncludeLabor?'Đã gồm trong giá hoa':'Đã cộng tỷ lệ',''];
+ const cost=row++;ws.getRow(cost).values=['','Giá vốn',null,null,null,c.costKnown===false?'Chưa đủ giá vốn':c.cost];
+ const sell=row++;ws.getRow(sell).values=['','GIÁ BÁN HOÀN THIỆN',null,null,null,c.sell,c.isRange?'Đến '+Math.round(c.sellMax).toLocaleString('vi-VN')+' đ'+(c.hasQuoteOnly?' + báo giá riêng':''):(c.hasQuoteOnly?'+ báo giá riêng':'')];ws.getRow(sell).font={bold:true,size:13};
+ const profit=row++;ws.getRow(profit).values=['','Lợi nhuận',null,null,null,c.costKnown===false?'Chưa đủ giá vốn':c.profit,c.costKnown!==false&&c.isRange?'Đến '+Math.round(c.profitMax).toLocaleString('vi-VN')+' đ':''];
  ws.getRow(row++).values=['','Giá tổng đã áp dụng công, quy tắc giá mẫu và bước làm tròn của cửa hàng.'];if(q.note)ws.getRow(row).values=['','Ghi chú: '+q.note];for(let r=6;r<=row;r++){ws.getCell('E'+r).numFmt='#,##0';ws.getCell('F'+r).numFmt='#,##0';ws.getCell('D'+r).numFmt='0.######';}ws.views=[{state:'frozen',ySplit:5}];
  return {cost:'F'+cost,sell:'F'+sell,profit:'F'+profit,c};
 }
 function writeQuote(ws,qq){
- if(qq.recipePricing||Object.values(qq.lines).some(lines=>lines.some(l=>l.pricingMode==='fixed'||l.branchesPerUnit!=null||l.packageLabor)))return writeConfiguredQuote(ws,qq);
+ if(qq.recipePricing||Object.values(qq.lines).some(lines=>lines.some(l=>['fixed','range','quote'].includes(l.pricingMode)||l.includesLabor||l.branchesPerUnit!=null||l.packageLabor)))return writeConfiguredQuote(ws,qq);
  const c=calc(qq),q2=norm(qq),laborUnit=(qq.lines.lan||[]).every(l=>l.unit==='cành')?'cành':'cây';
  ws.columns=[6,12,38,8,11,15,17,10].map(w=>({width:w}));
  ws.mergeCells('A1:H1');const t=ws.getCell('A1');t.value='BÁO GIÁ CHẬU HOA LAN';t.font={bold:true,size:16,color:{argb:GRN}};

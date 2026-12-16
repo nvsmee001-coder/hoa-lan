@@ -51,6 +51,7 @@ summary{cursor:pointer;color:var(--accent);font-weight:600}
 .error{color:light-dark(#ac1532,#ffb1bf)!important}[aria-invalid=true]{outline:2px solid #c33}
 .image-preview{width:120px;height:120px;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:grid;place-items:center;background:var(--soft);margin-bottom:10px}
 .image-preview img{width:100%;height:100%;object-fit:contain}.image-preview svg{width:60%;height:60%;color:var(--accent)}
+.quick-sections{display:grid;gap:22px}.quick-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}.quick-card h3{font-size:20px;margin-bottom:6px}.quick-card .sm{margin-bottom:14px}.quick-presets{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 14px}.quick-presets .btn{min-height:36px;padding:0 12px;font-size:13px;border-radius:10px}.quick-presets .btn.on{background:var(--primary);border-color:var(--primary);color:#fff}.quick-result{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.quick-result strong{font-size:24px;color:var(--accent);font-variant-numeric:tabular-nums}.quick-table-wrap{overflow-x:auto;margin-top:14px}.quick-matrix{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}.quick-matrix th,.quick-matrix td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.quick-matrix th:first-child,.quick-matrix td:first-child{text-align:left}.quick-matrix thead th{background:var(--soft);color:var(--accent);font-size:13px}.quick-matrix tbody tr:hover{background:var(--soft)}.line-presets{grid-column:1/-1;display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}.line-presets button{min-height:28px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--accent);font-size:12px;font-weight:600;cursor:pointer}.line-presets button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 @media(max-width:760px){.admin-columns{grid-template-columns:1fr}.lookup-tools{grid-template-columns:1fr}.admin-panel{padding:16px}.app-nav .btn{flex:1;padding-inline:8px;font-size:14px;white-space:normal;text-align:center}.page-heading h2{font-size:24px}.admin-top{align-items:start}}
 .f-in{height:46px;width:100%;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);font-size:16px}
 .f-in:focus{border-color:var(--accent)}
@@ -82,7 +83,7 @@ summary{cursor:pointer;color:var(--accent);font-weight:600}
     <div class="tact"><span class="chip" id="sync">Đang kết nối dữ liệu…</span><button class="btn" id="refreshData">Cập nhật bảng giá</button></div>
   </div>
 </header>
-<nav class="in app-nav" id="appNav" aria-label="Chức năng chính" hidden><button class="btn active" data-view="calc">Tính giá</button><button class="btn" data-view="products">Tra cứu sản phẩm</button><button class="btn" data-view="templates">Mẫu chậu</button><button class="btn" data-view="guides">Cẩm nang</button><button class="btn" data-view="admin">Quản trị</button></nav>
+<nav class="in app-nav" id="appNav" aria-label="Chức năng chính" hidden><button class="btn active" data-view="calc">Tính giá</button><button class="btn" data-view="quick">Tra nhanh sỉ & chậu</button><button class="btn" data-view="products">Tra cứu sản phẩm</button><button class="btn" data-view="templates">Mẫu chậu</button><button class="btn" data-view="guides">Cẩm nang</button><button class="btn" data-view="admin">Quản trị</button></nav>
 <div class="in"><p id="appLoading" class="hint">Đang tải bảng giá từ VPS…</p><p id="connectionError" class="hint error" role="alert" hidden></p></div>
 
 <style>
@@ -194,6 +195,7 @@ html{scroll-padding-top:76px}
 .pbox::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#81b4bd,#d7eef0,#81b4bd)}
 .lbl{font-size:14px;color:#d7eef0;font-weight:600}
 .big{font-size:clamp(38px,4.4vw,50px);font-weight:800;line-height:1.05;white-space:nowrap;font-variant-numeric:tabular-nums;margin:4px 0 12px}
+.big.is-range{font-size:clamp(22px,2.4vw,28px);white-space:normal;line-height:1.25}
 .big small{font-size:.45em;font-weight:600;margin-left:4px}
 .pm{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pm div{background:rgb(255 255 255/.1);border-radius:12px;padding:8px 12px;font-size:13px;color:#d9e9ed}
@@ -272,6 +274,7 @@ html{scroll-padding-top:76px}
   <div id="hbody"></div>
 </section>
 </div>
+<section class="in page-view" id="quickView" hidden aria-label="Tra nhanh giá sỉ và giá lên chậu"></section>
 <section class="in page-view" id="productsView" hidden><div class="page-heading"><div><h2>Tra cứu sản phẩm</h2><p class="sm">Xem ảnh, quy cách và đơn giá của từng thành phần.</p></div><span class="sm" id="productCount"></span></div><div class="lookup-tools"><input class="f-in" id="productSearch" placeholder="Tìm theo tên, màu, quy cách…" aria-label="Tìm sản phẩm"><select class="f-in" id="productGroup" aria-label="Nhóm sản phẩm"><option value="">Tất cả nhóm</option><option value="lan">Hoa lan</option><option value="chau">Chậu</option><option value="tt">Trang trí</option><option value="go">Gỗ lũa</option></select></div><div class="tiles lookup-grid" id="productGrid"></div></section>
 <section class="in resources" id="templatesView" hidden aria-label="Mẫu chậu và thành phần"></section>
 <section class="in resources" id="guidesView" hidden aria-label="Cẩm nang cho sale"></section>
@@ -343,6 +346,7 @@ html{scroll-padding-top:76px}
 <script src="images.js" defer></script>
 <script src="selection-guidance.js" defer></script>
 <script src="recipe-price.js" defer></script>
+<script src="pricing-tables.js" defer></script>
 <script src="product-selling.js" defer></script>
 <script src="pricing.js" defer></script>
 <script src="excel-export.js" defer></script>

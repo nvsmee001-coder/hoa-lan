@@ -12,13 +12,18 @@
    if(policy.minBranches!=null&&current.branchCount<policy.minBranches)stop('Mẫu này cần ít nhất '+policy.minBranches+' cành hoa.');
    if(policy.maxBranches!=null&&current.branchCount>policy.maxBranches)stop('Mẫu này chỉ nhận tối đa '+policy.maxBranches+' cành hoa.');
   }
-  const fixed=recipe.salePrice!=null,basePrice=fixed?recipe.salePrice:baseline.total,adjustment=current.total-baseline.total,total=basePrice+adjustment;
-  if(policy?.minPrice!=null&&policy.minPrice>basePrice)stop('Giá tối thiểu sau tùy chỉnh không được cao hơn giá mẫu gốc.');
-  if(!Number.isSafeInteger(basePrice)||basePrice<0||!Number.isSafeInteger(total)||total<0)stop('Cấu hình này không áp dụng được giá mẫu. Hãy thêm thành phần hoặc chuyển sang tự thiết kế.');
+  const curMin=current.totalMin??current.total,curMax=current.totalMax??current.total;
+  const baseTotalMin=baseline.totalMin??baseline.total,baseTotalMax=baseline.totalMax??baseline.total;
+  const fixed=recipe.salePrice!=null,basePrice=fixed?recipe.salePrice:baseTotalMin,basePriceMax=fixed?recipe.salePrice:baseTotalMax;
   const modified=signature(current.choices)!==signature(baseline.choices);
+  const adjustment=modified?curMin-baseTotalMin:0,adjustmentMax=modified?curMax-baseTotalMax:0;
+  const total=basePrice+adjustment,totalMax=basePriceMax+adjustmentMax;
+  if(policy?.minPrice!=null&&policy.minPrice>basePrice)stop('Giá tối thiểu sau tùy chỉnh không được cao hơn giá mẫu gốc.');
+  if(!Number.isSafeInteger(basePrice)||basePrice<0||!Number.isSafeInteger(total)||total<0||!Number.isSafeInteger(totalMax)||totalMax<total)stop('Cấu hình này không áp dụng được giá mẫu. Hãy thêm thành phần hoặc chuyển sang tự thiết kế.');
   if(modified&&policy?.minPrice!=null&&total<policy.minPrice)stop('Giá sau tùy chỉnh thấp hơn mức tối thiểu của mẫu. Hãy thêm thành phần hoặc chuyển sang tự thiết kế.');
-  return {...current,total,recipePricing:fixed?{recipeId:recipe.id,name:recipe.name,basePrice,adjustment,modified}:undefined,
-   calculation:{...current.calculation,total,formulaTotal:current.total,recipe:{snapshot:recipe,basePrice,baselineFormulaTotal:baseline.total,adjustment,modified,baseline:baseline.calculation}}};
+  const hasQuoteOnly=fixed&&!modified?false:!!current.hasQuoteOnly;
+  return {...current,total,totalMin:total,totalMax,isRange:totalMax>total,hasQuoteOnly,recipePricing:fixed?{recipeId:recipe.id,name:recipe.name,basePrice,adjustment,adjustmentMax,modified}:undefined,
+   calculation:{...current.calculation,total,totalMin:total,totalMax,formulaTotal:curMin,formulaTotalMax:curMax,recipe:{snapshot:recipe,basePrice,baselineFormulaTotal:baseTotalMin,baselineFormulaTotalMax:baseTotalMax,adjustment,adjustmentMax,modified,baseline:baseline.calculation}}};
  }
  return {applyRecipePrice};
 });

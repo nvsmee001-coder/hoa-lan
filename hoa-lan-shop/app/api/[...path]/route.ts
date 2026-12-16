@@ -30,6 +30,7 @@ async function handle(req:NextRequest){try{scheduleMediaMaintenance();
  if(route==='catalog'&&method==='GET')return json(await shop.publicCatalog());
  if(route==='quotes'&&method==='POST'){rate('quote:'+ip,120,60000);return json(await shop.createQuote(input as any));}
  if(route==='consultations'&&method==='POST'){rate('order:'+ip,15,60000);return json(await shop.createConsultation(input),201);}
+ if(route==='wholesale-orders'&&method==='POST'){rate('order:'+ip,15,60000);return json(await shop.createWholesaleOrder(input),201);}
  if(route==='orders'&&method==='POST'){rate('order:'+ip,15,60000);return json(await shop.createOrder(input),201);}
  if(route.startsWith('requests/')&&method==='GET'){const value=await shop.publicOrder(route.slice(9));if(!value)throw new shop.ShopError('Không tìm thấy yêu cầu.',404);return json(value);}
  if(route==='admin/session'&&method==='GET')return json({authenticated:await shop.authenticated(token)});

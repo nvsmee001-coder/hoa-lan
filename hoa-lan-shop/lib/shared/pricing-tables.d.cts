@@ -1,0 +1,14 @@
+export type PotTierKey='small'|'medium'|'large'|'vip';
+export const potTiers:Record<PotTierKey,string>;
+export const potTierOrder:PotTierKey[];
+export const branchPresets:number[];
+export const wholesalePresets:number[];
+export type WholesaleSettings={enabled:boolean;preorderBasePrice:number;yellowSurcharge:number;walkinMinPrice:number;walkinMaxPrice:number;minPreorderDays:number|null;minPreorderQty:number|null;depositPercent:number|null;note:string};
+export type QuickEstimateSettings={enabled:boolean;flowerMinPrice:number;flowerMaxPrice:number;potTiers:Record<PotTierKey,{min:number;max:number}>;woodMinPrice:number;woodMaxPrice:number;decorComboMinPrice:number;decorComboMaxPrice:number;note:string};
+export const defaultWholesale:WholesaleSettings;
+export const defaultQuickEstimate:QuickEstimateSettings;
+export function normalizeWholesale(value:any):WholesaleSettings;
+export function normalizeQuickEstimate(value:any):QuickEstimateSettings;
+export function calculateWholesale(input:{mode?:'preorder'|'walkin';regularQty?:number;yellowQty?:number},wholesale?:any):{mode:'preorder'|'walkin';regularQty:number;yellowQty:number;totalQty:number;regularUnitPrice:number;yellowUnitPrice:number;walkinMinPrice:number;walkinMaxPrice:number;totalMin:number;totalMax:number;isRange:boolean;depositPercent:number|null;depositMin:number|null;depositMax:number|null;minPreorderDays:number|null;minPreorderQty:number|null;meetsMinQty:boolean};
+export function calculateQuickPot(input:{branches?:number;potTier?:PotTierKey|null;includeWood?:boolean;includeDecorCombo?:boolean},quickEstimate?:any):{branches:number;potTier:PotTierKey|null;flowerMin:number;flowerMax:number;potMin:number;potMax:number;woodMin:number;woodMax:number;decorMin:number;decorMax:number;totalMin:number;totalMax:number;isRange:boolean};
+export function formatMoneyRange(min:number|null|undefined,max:number|null|undefined,suffix?:string):string;

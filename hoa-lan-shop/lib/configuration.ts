@@ -31,7 +31,7 @@ export function priceConfiguration(input:unknown,products:Product[],settings:Set
  const entries=choices.map(i=>({product:products.find(p=>p.id===i.productId)!,quantity:i.quantity,included:products.find(p=>p.id===i.productId)!.f==='base'&&rule?.pricing==='included'}));
  const priced=priceEntries(entries,settings,mode);
  const items:QuoteItem[]=entries.map(({product:p,quantity,included},index)=>({productId:p.id,name:p.name,img:p.img||'',quantity,unit:p.unit,group:p.f,...priced.rows[index],...(p.f==='base'?{automatic:true,includedInPot:included}:{})}));
- if(!Number.isSafeInteger(priced.total)||priced.total<0)fail('Giá cấu hình vượt giới hạn.');
+ if(!Number.isSafeInteger(priced.totalMin)||priced.totalMin<0||!Number.isSafeInteger(priced.totalMax)||priced.totalMax<priced.totalMin)fail('Giá cấu hình vượt giới hạn.');
  const {rows,...calculation}=priced;
  return {...priced,choices,items,calculation:{...calculation,markup:settings.markup,round:settings.round,baseRule:rule||null,products:entries.map(e=>({product:e.product,quantity:e.quantity}))}};
 }

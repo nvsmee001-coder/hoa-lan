@@ -141,7 +141,7 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
         throw error('Không tìm thấy API.',404);
       }
       // Chỉ phục vụ tài nguyên công khai; thư mục JSON không có đường dẫn web.
-      const files={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/pricing.js':'pricing.js','/product-selling.js':'hoa-lan-shop/lib/shared/product-selling.cjs','/selection-guidance.js':'hoa-lan-shop/lib/shared/selection-guidance.cjs','/images.js':'hoa-lan-shop/lib/shared/images.cjs','/recipe-price.js':'hoa-lan-shop/lib/shared/recipe-adjustment.cjs','/excel-export.js':'excel-export.js','/exceljs.min.js':'exceljs.min.js','/resources.js':'resources.js','/resources.css':'resources.css'};
+      const files={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/pricing.js':'pricing.js','/pricing-tables.js':'hoa-lan-shop/lib/shared/pricing-tables.cjs','/product-selling.js':'hoa-lan-shop/lib/shared/product-selling.cjs','/selection-guidance.js':'hoa-lan-shop/lib/shared/selection-guidance.cjs','/images.js':'hoa-lan-shop/lib/shared/images.cjs','/recipe-price.js':'hoa-lan-shop/lib/shared/recipe-adjustment.cjs','/excel-export.js':'excel-export.js','/exceljs.min.js':'exceljs.min.js','/resources.js':'resources.js','/resources.css':'resources.css'};
       if(!['GET','HEAD'].includes(req.method)||!files[route])throw error('Không tìm thấy trang.',404);
       const buffer=await fs.readFile(path.join(__dirname,files[route]));
       res.writeHead(200,{'Content-Type':route.endsWith('.js')?'text/javascript; charset=utf-8':route.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-cache','Content-Length':buffer.length});

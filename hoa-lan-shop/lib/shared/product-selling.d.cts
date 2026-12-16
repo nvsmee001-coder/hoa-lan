@@ -1,9 +1,14 @@
 export const unitOptions:string[];
+export const pricingModes:readonly ('cost'|'fixed'|'range'|'quote')[];
 export function fixed(product:any):boolean;
+export function ranged(product:any):boolean;
+export function quoteOnly(product:any):boolean;
+export function directPrice(product:any):boolean;
 export function inputStep(product:any):number|'any';
 export function increment(product:any):number;
 export function validQuantity(product:any,quantity:unknown,zero?:boolean):boolean;
 export function branches(product:any):number|null;
-export function flowerCounts(entries:{product:any;quantity:number}[]):{branchCount:number;branchCountKnown:boolean;hasMainFlowers:boolean};
-export function unitPrice(product:any,markup:number):number;
-export function priceEntries(entries:{product:any;quantity:number;included?:boolean}[],settings:any,mode:string):{branchCount:number;branchCountKnown:boolean;hasMainFlowers:boolean;total:number;cost:number;costKnown:boolean;regularCost:number;fixedTotal:number;componentCost:number;laborCost:number;laborMode:string;laborUnitPrice:number;laborQuantity:number;raw:number;rows:{unitPrice:number;lineTotal:number}[]};
+export function flowerCounts(entries:{product:any;quantity:number}[]):{branchCount:number;billableBranchCount:number;branchCountKnown:boolean;hasMainFlowers:boolean;allFlowersIncludeLabor:boolean};
+export function unitPriceRange(product:any,markup:number):{min:number|null;max:number|null;quoteOnly:boolean};
+export function unitPrice(product:any,markup:number):number|null;
+export function priceEntries(entries:{product:any;quantity:number;included?:boolean}[],settings:any,mode:string):{branchCount:number;billableBranchCount:number;branchCountKnown:boolean;hasMainFlowers:boolean;allFlowersIncludeLabor:boolean;total:number;totalMin:number;totalMax:number;isRange:boolean;hasQuoteOnly:boolean;cost:number;costKnown:boolean;regularCost:number;fixedTotal:number;fixedMinTotal:number;fixedMaxTotal:number;componentCost:number;laborCost:number;laborMode:string;laborUnitPrice:number;laborQuantity:number;raw:number;rawMin:number;rawMax:number;rows:{unitPrice:number|null;unitPriceMin:number|null;unitPriceMax:number|null;lineTotal:number|null;lineTotalMin:number|null;lineTotalMax:number|null;quoteOnly:boolean}[]};

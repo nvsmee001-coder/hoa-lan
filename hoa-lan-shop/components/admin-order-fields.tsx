@@ -2,7 +2,7 @@
 import {useEffect,useState,useRef} from 'react';
 import {Check,CheckCircle2,ArrowRight,UserRound,Flower2,ListChecks} from 'lucide-react';
 import {phonePattern} from '@/lib/contact-validation';
-import {api,money} from '@/lib/client';
+import {api,money,moneyRange} from '@/lib/client';
 import {AdminRequestBrief} from './admin-request-brief';
 import {RecipePriceBreakdown} from './recipe-price-summary';
 import {OrderVisuals} from './order-visuals';
@@ -19,8 +19,9 @@ export function AdminOrderFields({order,savedStatus,field,onTransition,onComplet
  const c=order.customer,allowed=orderTransitions[savedStatus],optionalDelivery=!['confirmed','preparing','delivering','completed'].includes(order.status)&&(order.request_kind==='consultation'||c.deliveryLater===true);
  const contactField=(key:string,label:string,type='text',required=false)=><label key={key}>{label}<input name={'customer.'+key} type={type} pattern={type==='tel'?phonePattern:undefined} value={c[key]||''} required={required||(key==='email'&&c.contactMethod==='email')} maxLength={key==='email'?254:key==='address'?500:key==='note'?2000:150} onChange={e=>customer(key,e.target.value)}/></label>;
  const tabs=[{key:'customer' as const,label:'Thông tin khách',Icon:UserRound},{key:'products' as const,label:'Sản phẩm & ảnh',Icon:Flower2},{key:'progress' as const,label:'Tiến trình xử lý',Icon:ListChecks}];
+ const snapshotPrice=order.snapshot.total==null?'Chờ báo giá':moneyRange(order.snapshot.totalMin??order.snapshot.total,order.snapshot.totalMax??order.snapshot.total)+(order.snapshot.hasQuoteOnly?' + báo giá riêng':'');
  return <div className="admin-order-editor" onInvalidCapture={e=>{const target=e.target as HTMLInputElement,panel=target.closest<HTMLElement>('[data-order-panel]');if(panel?.hidden){e.preventDefault();if(pendingInvalid.current)return;pendingInvalid.current=true;setActive(panel.dataset.orderPanel as DetailTab);requestAnimationFrame(()=>{pendingInvalid.current=false;target.focus();target.reportValidity();});}}}>
- <div className="order-editor-heading"><div><strong>{order.code}</strong><small>{c.name} · {order.snapshot.total==null?'Chờ báo giá':money(order.snapshot.total)}</small></div><span>{statusNames[savedStatus]}</span></div>
+ <div className="order-editor-heading"><div><strong>{order.code}</strong><small>{c.name} · {snapshotPrice}</small></div><span>{statusNames[savedStatus]}</span></div>
  <div className="order-detail-tabs" role="tablist" aria-label="Chi tiết yêu cầu">{tabs.map(({key,label,Icon},index)=><button key={key} type="button" id={'order-tab-'+key} role="tab" data-order-tab={key} aria-selected={active===key} aria-controls={'order-panel-'+key} tabIndex={active===key?0:-1} onClick={()=>setActive(key)} onKeyDown={e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?2:(index+(e.key==='ArrowRight'?1:2))%3;setActive(tabs[next].key);document.getElementById('order-tab-'+tabs[next].key)?.focus();}}}><Icon size={17}/>{label}</button>)}</div>
  <div className="order-tab-panel" id="order-panel-customer" data-order-panel="customer" role="tabpanel" aria-labelledby="order-tab-customer" hidden={active!=='customer'}>
    <h3 className="editor-section-title">Thông tin người đặt</h3><div className="field-grid">{contactField('name','Tên người đặt','text',true)}{contactField('phone','Số điện thoại chính','tel',true)}{contactField('email','Email liên hệ','email')}{contactField('secondaryPhone','Số điện thoại phụ','tel')}</div>
@@ -29,7 +30,7 @@ export function AdminOrderFields({order,savedStatus,field,onTransition,onComplet
 
  </div>
  <div className="order-tab-panel" id="order-panel-products" data-order-panel="products" role="tabpanel" aria-labelledby="order-tab-products" hidden={active!=='products'}>
- <div className="admin-summary"><p><b>Nguồn:</b> {c.source}</p><p><b>Giá hoàn thiện lúc gửi:</b> {order.snapshot.total==null?'Chờ cửa hàng báo giá':money(order.snapshot.total)}</p></div>
+ <div className="admin-summary"><p><b>Nguồn:</b> {c.source}</p><p><b>{order.snapshot.orderType==='wholesale'?'Tiền hàng sỉ dự kiến:':'Giá hoàn thiện lúc gửi:'}</b> {order.snapshot.total==null?'Chờ cửa hàng báo giá':snapshotPrice}</p>{order.snapshot.wholesale&&<><p><b>Hình thức:</b> {order.snapshot.wholesale.mode==='preorder'?'Sỉ đặt trước':'Sỉ tại cửa hàng'} · <b>Tổng {order.snapshot.wholesale.totalQty} cành</b> ({order.snapshot.wholesale.regularQty} cành các màu, {order.snapshot.wholesale.yellowQty} cành vàng)</p>{order.snapshot.wholesale.depositMin!=null&&<p><b>Đặt cọc dự kiến ({order.snapshot.wholesale.depositPercent}%):</b> {moneyRange(order.snapshot.wholesale.depositMin,order.snapshot.wholesale.depositMax)}</p>}</>}</div>
  <OrderVisuals snapshot={order.snapshot} pricing={order.pricing_snapshot} products={catalog?.products} recipes={catalog?.recipes}/>
  {order.snapshot.recipePricing&&<section className="admin-order-price"><strong>{order.snapshot.recipePricing.name}</strong><RecipePriceBreakdown quote={order.snapshot}/></section>}
  <AdminRequestBrief order={order} field={field} section="brief"/>

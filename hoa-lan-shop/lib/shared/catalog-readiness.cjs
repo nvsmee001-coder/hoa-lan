@@ -6,9 +6,15 @@ function productMissing(p){
  if(!p||typeof p.name!=='string'||!p.name.trim())missing.push('Tên sản phẩm');
  if(!groups.includes(p?.f))missing.push('Nhóm thành phần');
  if(!p||typeof p.unit!=='string'||!p.unit.trim())missing.push('Đơn vị bán');
- if(selling.fixed(p)){if(typeof p.salePrice!=='number'||!Number.isSafeInteger(p.salePrice)||p.salePrice<0||p.salePrice>1e9)missing.push('Giá bán cố định');}else if(typeof p?.price!=='number'||!Number.isSafeInteger(p.price)||p.price<0||p.price>1e9)missing.push('Giá vốn');
+ if(selling.quoteOnly(p)){/* Không bắt buộc nhập giá cố định; hiển thị Liên hệ báo giá */}
+ else if(selling.ranged(p)){
+  const minOk=typeof p.salePriceMin==='number'&&Number.isSafeInteger(p.salePriceMin)&&p.salePriceMin>=0&&p.salePriceMin<=1e9;
+  const maxOk=typeof p.salePriceMax==='number'&&Number.isSafeInteger(p.salePriceMax)&&p.salePriceMax>=0&&p.salePriceMax<=1e9;
+  if(!minOk||!maxOk)missing.push('Khung giá bán (từ – đến)');
+  else if(p.salePriceMax<p.salePriceMin)missing.push('Khung giá bán (giá đến phải lớn hơn hoặc bằng giá từ)');
+ }else if(selling.fixed(p)){if(typeof p.salePrice!=='number'||!Number.isSafeInteger(p.salePrice)||p.salePrice<0||p.salePrice>1e9)missing.push('Giá bán cố định');}else if(typeof p?.price!=='number'||!Number.isSafeInteger(p.price)||p.price<0||p.price>1e9)missing.push('Giá vốn');
  if(p?.quantityStep!=null&&(typeof p.quantityStep!=='number'||!Number.isFinite(p.quantityStep)||p.quantityStep<=0||p.quantityStep>10000))missing.push('Bước số lượng');
- if(p?.f==='lan'&&!p.packageLabor){const count=selling.branches(p);if(count==null||!Number.isInteger(count)||count<=0||count>10000||p.quantityStep!=null&&Math.abs(count*p.quantityStep-Math.round(count*p.quantityStep))>1e-7)missing.push('Số cành trong một đơn vị hoặc công trọn gói');}
+ if(p?.f==='lan'&&!p.packageLabor&&!p.includesLabor){const count=selling.branches(p);if(count==null||!Number.isInteger(count)||count<=0||count>10000||p.quantityStep!=null&&Math.abs(count*p.quantityStep-Math.round(count*p.quantityStep))>1e-7)missing.push('Số cành trong một đơn vị hoặc công trọn gói');}
  return missing;
 }
 function productMissingWithBase(p,products,rules=[]){

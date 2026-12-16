@@ -12,6 +12,7 @@ import {referenceCatalogImage} from './catalog-media';
 import {recipeVisual} from './visual-snapshot';
 import {productMissingWithBase,recipeMissing} from './shared/catalog-readiness.cjs';
 import {validQuantity} from './shared/product-selling.cjs';
+import {normalizeWholesale,normalizeQuickEstimate,potTierOrder} from './shared/pricing-tables.cjs';
 import {validPhone} from './contact-validation';
 
 export async function internal(c?:Connection){
@@ -29,7 +30,7 @@ export async function publicCatalog(){return publicCatalogData(await internal())
 export async function adminCatalog(){
  const d=await internal();
  const counts=await(await database()).query<{status:string;count:string}>('SELECT status,count(*)::text AS count FROM orders GROUP BY status');
- return {...d,overview:{ordersByStatus:Object.fromEntries(counts.rows.map(r=>[r.status,Number(r.count)]))},products:d.products.map(p=>({...p,baseRule:d.baseRules.find(r=>r.potId===p.id)||null,missing:productMissingWithBase(p,d.products,d.baseRules),issue:productIssue(p,d.products,d.baseRules)})),recipes:d.recipes.map(r=>({...r,missing:recipeMissing(r,d.products,d.baseRules),reviewed:!recipeIssues(r,d).length,issues:recipeIssues(r,d)})),review:{incompleteProducts:d.products.filter(p=>p.f!=='tt'&&productMissingWithBase(p,d.products,d.baseRules).length).length,incompleteRecipes:d.recipes.filter(r=>recipeMissing(r,d.products,d.baseRules).length).length,flowers:0,labor:false,recipes:d.recipes.filter(r=>recipeIssues(r,d).length).length}};
+ return {...d,settings:{...d.settings,wholesale:normalizeWholesale(d.settings.wholesale),quickEstimate:normalizeQuickEstimate(d.settings.quickEstimate)},overview:{ordersByStatus:Object.fromEntries(counts.rows.map(r=>[r.status,Number(r.count)]))},products:d.products.map(p=>({...p,baseRule:d.baseRules.find(r=>r.potId===p.id)||null,missing:productMissingWithBase(p,d.products,d.baseRules),issue:productIssue(p,d.products,d.baseRules)})),recipes:d.recipes.map(r=>({...r,missing:recipeMissing(r,d.products,d.baseRules),reviewed:!recipeIssues(r,d).length,issues:recipeIssues(r,d)})),review:{incompleteProducts:d.products.filter(p=>p.f!=='tt'&&productMissingWithBase(p,d.products,d.baseRules).length).length,incompleteRecipes:d.recipes.filter(r=>recipeMissing(r,d.products,d.baseRules).length).length,flowers:0,labor:false,recipes:d.recipes.filter(r=>recipeIssues(r,d).length).length}};
 }
 
 export async function createQuote(input:{items:Choice[];revision:number;recipeId?:string}){
@@ -38,7 +39,7 @@ export async function createQuote(input:{items:Choice[];revision:number;recipeId
   if(input.revision!==d.settings.revision)fail('Bảng giá vừa được cập nhật. Tải lại lựa chọn trước khi tính tiếp.',409);
   const result=calculateForRecipe(input.items,input.recipeId,d),recipe=input.recipeId?d.recipes.find(r=>r.id===input.recipeId):undefined,laborMode=recipe?.laborMode||d.settings.defaultLaborMode;
   const id=randomBytes(24).toString('hex'),expiresAt=new Date(Date.now()+d.settings.quoteMinutes*60000).toISOString();
-  const quote:PublicQuote={id,total:result.total,currency:'VND',expiresAt,revision:d.settings.revision,items:result.items,...(recipe?{recipe:recipeVisual(recipe,result.choices,d.products)}:{}),...(result.recipePricing?{recipePricing:result.recipePricing}:{})};
+  const quote:PublicQuote={id,total:result.total,totalMin:result.totalMin??result.total,totalMax:result.totalMax??result.total,hasQuoteOnly:!!result.hasQuoteOnly,currency:'VND',expiresAt,revision:d.settings.revision,items:result.items,...(recipe?{recipe:recipeVisual(recipe,result.choices,d.products)}:{}),...(result.recipePricing?{recipePricing:result.recipePricing}:{})};
   await c.query('INSERT INTO quotes(id,public_data,private_data,expires_at,revision) VALUES($1,$2::jsonb,$3::jsonb,$4,$5)',[id,JSON.stringify(quote),JSON.stringify({choices:result.choices,laborMode,recipeId:recipe?.id,calculation:result.calculation}),expiresAt,d.settings.revision]);return quote;
  });
 }
@@ -57,13 +58,39 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
  const methods=v.paymentMethods??d.settings.paymentMethods??['discuss','bank_transfer','cash_on_delivery'];
  if(!Array.isArray(methods)||!methods.length||methods.some(m=>typeof m!=='string'||!Object.hasOwn(paymentMethods,m)))fail('Chọn ít nhất một phương thức thanh toán hợp lệ.');
  next.paymentMethods=[...new Set(methods)] as Settings['paymentMethods'];next.paymentInstructions=clean(v.paymentInstructions??d.settings.paymentInstructions??'','Hướng dẫn thanh toán',2000,false);
+ if(v.wholesale!==undefined){
+  const w=v.wholesale;if(!w||typeof w!=='object'||Array.isArray(w))fail('Cấu hình bảng giá sỉ không hợp lệ.');
+  const opt=(val:unknown,label:string,max:number)=>val==null||val===''?null:amount(val,label,max);
+  const walkinMin=amount(w.walkinMinPrice,'Giá sỉ tại cửa hàng (từ)'),walkinMax=amount(w.walkinMaxPrice,'Giá sỉ tại cửa hàng (đến)');
+  if(walkinMax<walkinMin)fail('Giá sỉ tại cửa hàng (đến) phải lớn hơn hoặc bằng giá từ.');
+  next.wholesale={enabled:w.enabled===true,preorderBasePrice:amount(w.preorderBasePrice,'Giá sỉ đặt trước'),yellowSurcharge:amount(w.yellowSurcharge,'Phụ thu cành vàng'),walkinMinPrice:walkinMin,walkinMaxPrice:walkinMax,minPreorderDays:opt(w.minPreorderDays,'Số ngày đặt trước tối thiểu',365),minPreorderQty:opt(w.minPreorderQty,'Số lượng cành tối thiểu',100000),depositPercent:opt(w.depositPercent,'Tỷ lệ đặt cọc',100),note:clean(w.note??'','Ghi chú giá sỉ',1000,false)};
+ }
+ if(v.quickEstimate!==undefined){
+  const q=v.quickEstimate;if(!q||typeof q!=='object'||Array.isArray(q))fail('Cấu hình bảng ước tính lên chậu không hợp lệ.');
+  const pair=(a:unknown,b:unknown,label:string)=>{const min=amount(a,label+' (từ)'),max=amount(b,label+' (đến)');if(max<min)fail(label+': giá đến phải lớn hơn hoặc bằng giá từ.');return {min,max};};
+  const flower=pair(q.flowerMinPrice,q.flowerMaxPrice,'Hoa lên chậu');
+  const wood=pair(q.woodMinPrice,q.woodMaxPrice,'Khung giá lũa');
+  const decor=pair(q.decorComboMinPrice,q.decorComboMaxPrice,'Combo trang trí');
+  const tiers:Record<string,{min:number;max:number}>={};
+  for(const key of potTierOrder)tiers[key]=pair(q.potTiers?.[key]?.min,q.potTiers?.[key]?.max,'Khung chậu '+key);
+  next.quickEstimate={enabled:q.enabled===true,flowerMinPrice:flower.min,flowerMaxPrice:flower.max,potTiers:tiers as Settings['quickEstimate'] extends infer T?T extends {potTiers:infer P}?P:never:never,woodMinPrice:wood.min,woodMaxPrice:wood.max,decorComboMinPrice:decor.min,decorComboMaxPrice:decor.max,note:clean(q.note??'','Ghi chú bảng ước tính',1000,false)};
+ }
  await c.query('UPDATE settings SET data=$1::jsonb WHERE id=1',[JSON.stringify(next)]);
  }else if(kind==='product'){
   const id=clean(v.id,'Mã sản phẩm',80);if(!/^[\w-]+$/.test(id)||!groups.includes(v.f))fail('Sản phẩm không hợp lệ.');
   const old=d.products.find(p=>p.id===id);if(d.baseRules.some(r=>r.baseId===id)&&v.f!=='base')fail('Đế đang được chậu sử dụng. Hãy bỏ liên kết đế trước khi đổi nhóm.');
   const p:Product={id,f:v.f,name:clean(v.name??'','Tên sản phẩm',150,false),price:v.price==null||v.price===''?null:amount(v.price,'Đơn giá vốn'),unit:['chau','base'].includes(v.f)?'cái':clean(v.unit??(v.f==='lan'?'cành':''),'Đơn vị',30,false),img:imageUrl(v.img),selectionGuide:clean(v.selectionGuide??old?.selectionGuide??'','Hướng dẫn chọn sản phẩm',2000,false),description:clean(v.description??'','Mô tả',2000,false),color:clean(v.color??'','Màu sắc',80,false),size:clean(v.size??'','Quy cách',150,false),active:v.f!=='tt'&&v.active===true,priceConfirmed:v.priceConfirmed===true,...(old?.sourceLabel?{sourceLabel:old.sourceLabel}:{}),...(old?.legacyPricing?{legacyPricing:old.legacyPricing}:{})};
- if(v.pricingMode!==undefined&&!['cost','fixed'].includes(v.pricingMode))fail('Cách tính giá không hợp lệ.');p.pricingMode=v.pricingMode??old?.pricingMode??'cost';
+ if(v.pricingMode!==undefined&&!['cost','fixed','range','quote'].includes(v.pricingMode))fail('Cách tính giá không hợp lệ.');p.pricingMode=v.pricingMode??old?.pricingMode??'cost';
  p.salePrice=v.salePrice==null||v.salePrice===''?null:amount(v.salePrice,'Giá bán cố định');
+ p.salePriceMin=v.salePriceMin==null||v.salePriceMin===''?null:amount(v.salePriceMin,'Giá bán từ');
+ p.salePriceMax=v.salePriceMax==null||v.salePriceMax===''?null:amount(v.salePriceMax,'Giá bán đến');
+ if(p.salePriceMin!=null&&p.salePriceMax!=null&&p.salePriceMax<p.salePriceMin)fail('Khung giá bán chưa hợp lệ: giá đến phải lớn hơn hoặc bằng giá từ.');
+ p.includesLabor=p.f==='lan'&&v.includesLabor===true;
+ if(p.f==='chau'){
+  const tier=v.potTier===undefined?(old?.potTier||''):String(v.potTier||'');
+  if(tier&&!potTierOrder.includes(tier as any))fail('Phân hạng chậu không hợp lệ.');
+  if(tier)p.potTier=tier as Product['potTier'];
+ }
  if(v.quantityStep!=null&&v.quantityStep!==''){const step=decimal(v.quantityStep,'Bước số lượng',10000);if(step<0.000001||Math.abs(step*1e6-Math.round(step*1e6))>1e-7||['chau','base'].includes(p.f)&&step!==1)fail('Bước số lượng tối thiểu 0,000001; chậu và đế dùng bước 1.');p.quantityStep=step;}
  p.packageLabor=p.f==='lan'&&v.packageLabor===true;p.branchesPerUnit=p.f==='lan'&&v.branchesPerUnit!=null&&v.branchesPerUnit!==''?amount(v.branchesPerUnit,'Số cành trong một đơn vị',10000):null;
  await referenceCatalogImage(c,p.img);

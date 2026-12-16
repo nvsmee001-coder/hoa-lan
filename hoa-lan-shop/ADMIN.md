@@ -128,12 +128,18 @@ Admin vẫn lưu được khi thiếu dữ liệu tối thiểu. Nhãn **Thiếu
 
 ## Quy cách bán, combo và đơn vị tính
 
-Trong mỗi thành phần, khối **Quy cách bán & cách tính giá** cho chọn:
+Trong mỗi thành phần, khối **Quy cách bán & cách tính giá** hỗ trợ bốn chế độ:
 
 | Cách tính | Dữ liệu bắt buộc về giá | Khách thấy |
 | --- | --- | --- |
 | Giá vốn cộng tỷ lệ chung | Giá vốn cho một đơn vị bán | Giá vốn × (1 + tỷ lệ), không thấy vốn hoặc tỷ lệ |
-| Giá bán cố định | Giá bán cho một đơn vị; giá vốn tùy chọn | Đúng giá bán đã nhập cho thành phần, không cộng tỷ lệ lần nữa |
+| Giá bán cố định (1 mức giá) | Giá bán cho một đơn vị; giá vốn tùy chọn | Đúng giá bán đã nhập cho thành phần, không cộng tỷ lệ lần nữa |
+| Khung giá bán (từ – đến) | Giá bán từ và giá bán đến (giá đến ≥ giá từ); giá vốn tùy chọn | Khoảng giá từ – đến; tổng chậu tự cộng dồn thành khoảng dự kiến |
+| Liên hệ báo giá | Không cần nhập số tiền | Hiện công khai với nhãn **Liên hệ báo giá**; khách chọn vào được dẫn sang gửi yêu cầu tư vấn |
+
+Với **Hoa lan**, bật **Giá bán đã bao gồm công cắm** nếu đơn giá hoa lên chậu đã tính trọn công (ví dụ 280.000 – 350.000 đ/cành) để hệ thống không cộng thêm tiền công cắm lần nữa. Với **Chậu / bình**, có thể gán **Phân hạng chậu** (Chậu nhỏ, Chậu vừa, Chậu lớn, Chậu VIP) để khách lọc nhanh. Với **Gỗ / lũa**, mặc định đơn vị **khúc**; với **Cây lá phụ & decor**, có thêm các nhóm **Phụ kiện chậu**, **Combo trang trí** và **Decor không gian / sự kiện**.
+
+Trong **Giá hoàn thiện**, hai khối **Bảng giá sỉ hoa lan (cành trần)** và **Khung ước tính nhanh hoa lên chậu** đóng vai trò bảng gốc dùng chung: sửa giá sỉ đặt trước, phụ thu cành vàng, giá sỉ tại cửa hàng, điều kiện đặt trước (số ngày, số cành tối thiểu, % cọc) hoặc khung giá hoa lên chậu / 4 cỡ chậu / lũa / combo trang trí tại đây sẽ tự cập nhật đồng bộ sang mục **Đặt hoa sỉ**, **Ước tính nhanh** trên trang khách (`dathoa`) và tab **Tra nhanh sỉ & chậu** trên trang sale (`hoalan`). Đơn đặt hoa sỉ không bắt buộc chọn chậu và được quản lý chung trong **Yêu cầu đặt chậu**.
 
 Ví dụ minh họa: combo decor giá bán cố định 300.000 đ/bộ thì một bộ vẫn là 300.000 đ, kể cả tỷ lệ chung là 30%. Nếu chọn **Giá vốn cộng tỷ lệ** và nhập vốn 300.000 đ thì giá thành phần là 390.000 đ. Tên “Combo 300k” không tự quyết định cách tính; admin phải nhập chế độ và giá. Công cắm vẫn được tính cho cả chậu, và giá tổng vẫn áp dụng bước làm tròn đã cài. Giá mẫu chậu trọn gói tiếp tục giữ quy tắc giá mẫu cộng/trừ phần thay đổi.
 
