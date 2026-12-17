@@ -91,7 +91,7 @@ export function WholesaleOrderView({catalog,onBack}:{catalog:Catalog;onBack:()=>
   </div>
 
   <div className="wholesale-layout">
-   <form className="checkout-form wholesale-form" onSubmit={submit}>
+   <form id="wholesale-submit-form" className="checkout-form wholesale-form" onSubmit={submit}>
     <h2>Gửi yêu cầu đặt sỉ</h2>
     <div className="mode-toggle" role="radiogroup" aria-label="Hình thức mua sỉ">
      <button type="button" className={mode==='preorder'?'active':''} aria-pressed={mode==='preorder'} onClick={()=>setMode('preorder')}>Sỉ đặt trước</button>
@@ -146,6 +146,13 @@ export function WholesaleOrderView({catalog,onBack}:{catalog:Catalog;onBack:()=>
     <p className="summary-foot"><Check size={14}/>Chưa phát sinh thanh toán. Cửa hàng liên hệ xác nhận trước khi chốt đơn.</p>
     <ContactActions shop={catalog.shop} compact/>
    </aside>
+  </div>
+  <div className="mobile-sticky-bar">
+   <div className="mobile-sticky-info">
+    <small>{mode==='preorder'?'Sỉ đặt trước':'Sỉ tại cửa hàng'} · {calc.totalQty} cành</small>
+    <strong>{calc.totalQty>0?moneyRange(calc.totalMin,calc.totalMax):money(0)}</strong>
+   </div>
+   <button type="button" className="button primary" onClick={()=>document.querySelector('#wholesale-submit-form')?.scrollIntoView({behavior:'smooth',block:'start'})}>Gửi đơn sỉ</button>
   </div>
  </section>;
 }
@@ -227,6 +234,16 @@ export function QuickEstimatorView({catalog,onBack,onGoBuilder,onConsult}:{catal
     </table>
    </div>
    <small>Bảng chưa bao gồm lũa, phụ kiện decor nâng cao và phí vận chuyển. Nhấn vào hàng bất kỳ để chọn nhanh số cành.</small>
+  </div>
+  <div className="mobile-sticky-bar">
+   <div className="mobile-sticky-info">
+    <small>{branches} cành · {potTiers[potTier]}</small>
+    <strong>{moneyRange(est.totalMin,est.totalMax)}</strong>
+   </div>
+   <div className="mobile-sticky-actions">
+    <button type="button" className="button secondary" onClick={()=>onConsult(consultPrefill())}>Tư vấn</button>
+    <button type="button" className="button primary" onClick={()=>onGoBuilder(String(est.totalMax))}>Chọn chi tiết</button>
+   </div>
   </div>
  </section>;
 }

@@ -10,6 +10,7 @@ import {BriefSummary,ProposalSummary} from '@/components/request-brief-summary';
 import {statusNames,paymentStatuses,type Status} from '@/lib/types';
 import {CheckCircle2,Flower2} from 'lucide-react';
 import '@/components/customer-journey.css';
+import '@/components/mobile-storefront.css';
 export const dynamic='force-dynamic';
 export const metadata={title:'Theo dõi yêu cầu — Hoa Lan',robots:{index:false,follow:false}};
 const trackingMessage=(status:string)=>status==='completed'?'Yêu cầu đã hoàn tất. Cảm ơn bạn đã đặt hoa tại cửa hàng. Bạn vẫn có thể xem lại giá và lịch sử tại đây.':status==='cancelled'?'Yêu cầu đã được hủy. Lịch sử xử lý được giữ bên dưới để bạn tra cứu.':'Cửa hàng sẽ liên hệ người đặt để thống nhất mẫu, tổng giá và giao hàng. Giữ liên kết này và mã yêu cầu khi trao đổi.';
