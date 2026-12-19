@@ -12,7 +12,7 @@ const fields:Record<string,string>={name:'Tên',price:'Giá vốn',salePrice:'Gi
 function fieldLabel(field:string){return field.split('.').map(k=>k==='customer'?'Khách hàng':fields[k]||k).join(' · ');}
 function valueText(value:any,field:string):string{
  if(value==null||value==='')return '—';if(typeof value==='boolean')return value?'Có':'Không';
- const key=field.split('.').at(-1)!;
+ const parts=field.split('.'),key=parts[parts.length-1];
  const dictionaries:Record<string,Record<string,string>>={request_kind:{priced:'Theo bảng giá',consultation:'Tư vấn / đồ có sẵn'},resourcesStatus:{pending:'Chưa kiểm tra',accepted:'Đã kiểm tra, phù hợp',changes_needed:'Cần bổ sung / thay đổi'},status:statusNames,payment_status:paymentStatuses,paymentMethod:paymentMethods,contactMethod:contactMethods,f:groupNames,laborMode:{canh:'Theo cành',goi:'Trọn gói'},defaultLaborMode:{canh:'Theo cành',goi:'Trọn gói'},pricing:{included:'Gộp trong giá chậu',separate:'Cộng riêng một lần'}};
  if(dictionaries[key]?.[value])return dictionaries[key][value];
  if(key==='flowerColors'&&Array.isArray(value))return colorLabel(value)||'Chưa phân loại';

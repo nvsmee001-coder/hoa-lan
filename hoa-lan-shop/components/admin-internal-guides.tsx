@@ -11,7 +11,7 @@ export function AdminInternalGuides({onDirty,onBusy}:{onDirty:(v:boolean)=>void;
  useEffect(()=>{load();},[]);
  const notice=useRef<HTMLDivElement>(null);useEffect(()=>{if(error||message)notice.current?.scrollIntoView({block:'nearest',behavior:'smooth'});},[error,message]);
  function changed(v:boolean){setDirty(v);onDirty(v);}
- function edit(value:InternalGuide|null){if(busy||dirty&&!confirm('Bỏ phần chỉnh sửa chưa lưu?'))return;setSelected(value?structuredClone(value):null);changed(false);setError('');setMessage('');}
+ function edit(value:InternalGuide|null){if(busy||dirty&&!confirm('Bỏ phần chỉnh sửa chưa lưu?'))return;setSelected(value?JSON.parse(JSON.stringify(value)):null);changed(false);setError('');setMessage('');}
  function field(key:keyof InternalGuide,value:unknown){setSelected(old=>({...old!,[key]:value}));changed(true);}
  async function persist(remove=false){if(!selected||!data||busy)return;if(remove&&!confirm('Xóa bài “'+selected.title+'”?'))return;setBusy(true);onBusy(true);setError('');setMessage('');try{
   const next=await api('admin/internal/guides',remove?'DELETE':'PUT',remove?{revision:data.revision,id:selected.id}:{revision:data.revision,value:selected});setData(next);setSelected(remove?null:next.items.find((i:InternalGuide)=>i.id===selected.id));changed(false);setMessage(remove?'Đã xóa bài và ghi lịch sử.':'Đã lưu. Sale tải lại Cẩm nang để nhận nội dung mới.');
