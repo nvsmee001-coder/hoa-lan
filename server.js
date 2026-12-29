@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const {randomBytes, scryptSync, timingSafeEqual} = require('node:crypto');
 const Pricing = require('./pricing');
+const Vouchers = require('./hoa-lan-shop/lib/shared/vouchers.cjs');
 
 function passwordRecord(password) {
   const salt = randomBytes(16).toString('hex');
@@ -79,6 +80,15 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
         if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) throw error('Nguồn yêu cầu không hợp lệ.',403);
         if (req.method==='GET' && route==='/api/catalog') return json(res,200,catalog);
         if (req.method==='GET' && route==='/api/quotes') return json(res,200,storage?await storage.read('quotes.json'):quotes);
+        if (req.method==='GET' && route==='/api/vouchers/lookup') {
+          const qParam = url.searchParams.get('q') || '';
+          const statusParam = url.searchParams.get('status') || 'all';
+          if (storage?.lookupVouchers) return json(res,200,await storage.lookupVouchers({q:qParam,status:statusParam}));
+          let list=[];try{list=JSON.parse(await fs.readFile(path.join(dataDir,'vouchers.json'),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+          const normalized=(Array.isArray(list)?list:[]).map(v=>({...v,effectiveStatus:Vouchers.effectiveVoucherStatus(v)}));
+          const items=normalized.filter(v=>Vouchers.matchesVoucherLookup(v,qParam,statusParam)).slice(0,100);
+          return json(res,200,{items,total:items.length,counts:{all:normalized.length,unused:normalized.filter(v=>v.effectiveStatus==='unused').length,used:normalized.filter(v=>v.effectiveStatus==='used').length,expired:normalized.filter(v=>v.effectiveStatus==='expired').length}});
+        }
         const publicContent=/^\/api\/(guides|templates)$/.exec(route);
         if(req.method==='GET'&&publicContent)return json(res,200,await(await contentStore(publicContent[1])).get());
         if (req.method==='GET' && route==='/api/admin/session') return json(res,200,{authenticated:authorized(req)});
@@ -141,7 +151,7 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
         throw error('Không tìm thấy API.',404);
       }
       // Chỉ phục vụ tài nguyên công khai; thư mục JSON không có đường dẫn web.
-      const files={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/pricing.js':'pricing.js','/pricing-tables.js':'hoa-lan-shop/lib/shared/pricing-tables.cjs','/product-selling.js':'hoa-lan-shop/lib/shared/product-selling.cjs','/selection-guidance.js':'hoa-lan-shop/lib/shared/selection-guidance.cjs','/images.js':'hoa-lan-shop/lib/shared/images.cjs','/recipe-price.js':'hoa-lan-shop/lib/shared/recipe-adjustment.cjs','/excel-export.js':'excel-export.js','/exceljs.min.js':'exceljs.min.js','/resources.js':'resources.js','/resources.css':'resources.css'};
+      const files={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/pricing.js':'pricing.js','/pricing-tables.js':'hoa-lan-shop/lib/shared/pricing-tables.cjs','/product-selling.js':'hoa-lan-shop/lib/shared/product-selling.cjs','/selection-guidance.js':'hoa-lan-shop/lib/shared/selection-guidance.cjs','/images.js':'hoa-lan-shop/lib/shared/images.cjs','/recipe-price.js':'hoa-lan-shop/lib/shared/recipe-adjustment.cjs','/vouchers.js':'hoa-lan-shop/lib/shared/vouchers.cjs','/excel-export.js':'excel-export.js','/exceljs.min.js':'exceljs.min.js','/resources.js':'resources.js','/resources.css':'resources.css'};
       if(!['GET','HEAD'].includes(req.method)||!files[route])throw error('Không tìm thấy trang.',404);
       const buffer=await fs.readFile(path.join(__dirname,files[route]));
       res.writeHead(200,{'Content-Type':route.endsWith('.js')?'text/javascript; charset=utf-8':route.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-cache','Content-Length':buffer.length});

@@ -21,7 +21,44 @@ button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .app-nav{display:flex;gap:8px;flex-wrap:wrap;padding-block:16px}
 .app-nav .active{background:var(--primary);color:#fff;border-color:var(--primary)}
-@media(max-width:760px){#appNav .btn{flex:1 1 calc(33.333% - 8px)}}
+@media(max-width:760px){#appNav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-block:10px;gap:6px}#appNav::-webkit-scrollbar{display:none}#appNav .btn{flex:0 0 auto;min-height:40px;padding:0 13px;font-size:13px;white-space:nowrap;border-radius:99px}}
+.vl-toolbar{display:grid;gap:12px;margin-bottom:16px}
+.vl-search-row{display:flex;gap:8px;align-items:center}
+.vl-search-row .f-in{flex:1 1 auto}
+.vl-chips{display:flex;gap:6px;flex-wrap:wrap}
+.vl-chips .btn{min-height:38px;padding:0 13px;font-size:13px;border-radius:99px;font-weight:600}
+.vl-chips .btn.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.vl-chips .btn span{opacity:.78;font-weight:500}
+.vl-meta-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;font-size:13px;color:var(--mute)}
+.vl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.vl-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start}
+.vl-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.vl-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:17px;font-weight:800;letter-spacing:.03em;color:var(--accent);word-break:break-all}
+.vl-type{font-size:13px;color:var(--mute);margin-top:2px}
+.vl-status{display:inline-flex;align-items:center;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap;flex-shrink:0}
+.vl-status.unused{background:#e6f3e4;color:#245738;background:light-dark(#e6f3e4,#1d3b27);color:light-dark(#245738,#9be0b1)}
+.vl-status.used{background:#eef1f4;color:#4a5b6a;background:light-dark(#eef1f4,#25323b);color:light-dark(#4a5b6a,#b4c6d4)}
+.vl-status.expired{background:#fbeee9;color:#9a3723;background:light-dark(#fbeee9,#3d221d);color:light-dark(#9a3723,#f2a799)}
+.vl-benefit{font-size:15px;font-weight:700;color:var(--ink);line-height:1.4}
+.vl-cond{font-size:13px;color:var(--mute);line-height:1.45}
+.vl-info{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px;font-size:14px}
+.vl-info-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.vl-info-row span{color:var(--mute);font-size:13px;flex-shrink:0}
+.vl-info-row strong,.vl-info-row a{text-align:right;overflow-wrap:anywhere;color:var(--ink);font-weight:600;text-decoration:none}
+.vl-info-row a{color:var(--accent)}
+.vl-empty{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:28px 18px;text-align:center;color:var(--mute);font-size:14px;line-height:1.6}
+@media(max-width:760px){
+ .vl-search-row{flex-wrap:wrap}.vl-search-row .f-in{flex:1 1 100%}.vl-search-row .btn{flex:1 1 auto;min-height:44px}
+ .vl-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}.vl-chips::-webkit-scrollbar{display:none}.vl-chips .btn{flex:0 0 auto}
+ .vl-grid{grid-template-columns:1fr;gap:10px}
+ .vl-card{padding:14px;border-radius:14px}
+ .quick-card{padding:15px;border-radius:15px}
+ .quick-result{flex-direction:column;align-items:stretch}.quick-result .btn{width:100%}
+ .quick-matrix th:first-child,.quick-matrix td:first-child{position:sticky;left:0;background:var(--card);z-index:1}
+ .quick-matrix thead th:first-child{background:var(--soft);z-index:2}
+ .lookup-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ .page-heading{flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:14px}
+}
 .page-view{padding-block:12px 60px;min-height:65vh}
 .page-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
 .page-heading h2{font-size:28px;margin-bottom:6px}
@@ -83,7 +120,7 @@ summary{cursor:pointer;color:var(--accent);font-weight:600}
     <div class="tact"><span class="chip" id="sync">Đang kết nối dữ liệu…</span><button class="btn" id="refreshData">Cập nhật bảng giá</button></div>
   </div>
 </header>
-<nav class="in app-nav" id="appNav" aria-label="Chức năng chính" hidden><button class="btn active" data-view="calc">Tính giá</button><button class="btn" data-view="quick">Tra nhanh sỉ & chậu</button><button class="btn" data-view="products">Tra cứu sản phẩm</button><button class="btn" data-view="templates">Mẫu chậu</button><button class="btn" data-view="guides">Cẩm nang</button><button class="btn" data-view="admin">Quản trị</button></nav>
+<nav class="in app-nav" id="appNav" aria-label="Chức năng chính" hidden><button class="btn active" data-view="calc">Tính giá</button><button class="btn" data-view="quick">Tra nhanh sỉ & chậu</button><button class="btn" data-view="vouchers">Tra cứu voucher</button><button class="btn" data-view="products">Tra cứu sản phẩm</button><button class="btn" data-view="templates">Mẫu chậu</button><button class="btn" data-view="guides">Cẩm nang</button><button class="btn" data-view="admin">Quản trị</button></nav>
 <div class="in"><p id="appLoading" class="hint">Đang tải bảng giá từ VPS…</p><p id="connectionError" class="hint error" role="alert" hidden></p></div>
 
 <style>
@@ -275,6 +312,7 @@ html{scroll-padding-top:76px}
 </section>
 </div>
 <section class="in page-view" id="quickView" hidden aria-label="Tra nhanh giá sỉ và giá lên chậu"></section>
+<section class="in page-view" id="vouchersView" hidden aria-label="Tra cứu voucher khách hàng"></section>
 <section class="in page-view" id="productsView" hidden><div class="page-heading"><div><h2>Tra cứu sản phẩm</h2><p class="sm">Xem ảnh, quy cách và đơn giá của từng thành phần.</p></div><span class="sm" id="productCount"></span></div><div class="lookup-tools"><input class="f-in" id="productSearch" placeholder="Tìm theo tên, màu, quy cách…" aria-label="Tìm sản phẩm"><select class="f-in" id="productGroup" aria-label="Nhóm sản phẩm"><option value="">Tất cả nhóm</option><option value="lan">Hoa lan</option><option value="chau">Chậu</option><option value="tt">Trang trí</option><option value="go">Gỗ lũa</option></select></div><div class="tiles lookup-grid" id="productGrid"></div></section>
 <section class="in resources" id="templatesView" hidden aria-label="Mẫu chậu và thành phần"></section>
 <section class="in resources" id="guidesView" hidden aria-label="Cẩm nang cho sale"></section>
@@ -350,6 +388,7 @@ html{scroll-padding-top:76px}
 <script src="product-selling.js" defer></script>
 <script src="pricing.js" defer></script>
 <script src="excel-export.js" defer></script>
+<script src="vouchers.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

@@ -7,7 +7,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmtM=n=>Math.round(n||0).toLocaleString('vi-VN'), fmtQ=n=>(n||0).toLocaleString('vi-VN',{maximumFractionDigits:6});
 const fmtRange=(a,b)=>a==null&&b==null?'Liên hệ báo giá':a===b||b==null?fmtM(a)+' đ':fmtM(a)+' – '+fmtM(b)+' đ';
 const PT=window.LanPricingTables;
+const V=window.LanVouchers;
 const quickState={wMode:'preorder',wRegular:20,wYellow:0,pBranches:7,pTier:'medium',pWood:false,pDecor:false};
+const voucherState={q:'',status:'all',loading:false,loaded:false,error:'',items:[],counts:{all:0,unused:0,used:0,expired:0},timer:null};
 const fmtD=t=>new Date(t).toLocaleString('vi-VN');
 const clone=o=>JSON.parse(JSON.stringify(o));
 const SV='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -218,10 +220,83 @@ function showResources(next){
 }
 function switchView(next){
   if(next==='admin'&&catalog?.centralAdmin){window.location.assign(catalog.customerOrigin+'/quan-tri');return;}
-  view=next;$('#calculatorView').hidden=next!=='calc';$('#quickView').hidden=next!=='quick';$('#productsView').hidden=next!=='products';$('#templatesView').hidden=next!=='templates';$('#guidesView').hidden=next!=='guides';$('#adminView').hidden=next!=='admin';$('#fnav').hidden=next!=='calc';$('#mbar').hidden=next!=='calc';
+  view=next;$('#calculatorView').hidden=next!=='calc';$('#quickView').hidden=next!=='quick';$('#vouchersView').hidden=next!=='vouchers';$('#productsView').hidden=next!=='products';$('#templatesView').hidden=next!=='templates';$('#guidesView').hidden=next!=='guides';$('#adminView').hidden=next!=='admin';$('#fnav').hidden=next!=='calc';$('#mbar').hidden=next!=='calc';
   $$('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===next);b.setAttribute('aria-current',b.dataset.view===next?'page':'false');});
   if(next==='admin')renderAdmin();if(next==='products')renderProducts();if(next==='quick')renderQuickTables();
+  if(next==='vouchers'){renderVouchersShell();loadVouchers();}
   if(next==='guides'||next==='templates')showResources(next);
+}
+function fmtVoucherDate(iso){if(!iso)return 'Không giới hạn';const d=new Date(iso);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});}
+function renderVouchersShell(){
+  const root=$('#vouchersView');
+  if(root.dataset.ready==='1'){renderVoucherResults();return;}
+  root.dataset.ready='1';
+  root.innerHTML=`<div class="page-heading"><div><h2>Tra cứu voucher khách hàng</h2><p class="sm">Tra theo mã voucher, tên khách hàng hoặc số điện thoại. Chỉ xem thông tin và tình trạng sử dụng.</p></div><button type="button" class="btn" id="voucherRefresh">Làm mới</button></div>
+  <div class="vl-toolbar">
+    <form class="vl-search-row" id="voucherSearchForm">
+      <input class="f-in" id="voucherQuery" type="search" placeholder="Nhập mã voucher, tên khách hoặc SĐT…" aria-label="Tìm mã voucher, tên khách hoặc số điện thoại" value="${esc(voucherState.q)}">
+      <button type="submit" class="btn pri">Tra cứu</button>
+      <button type="button" class="btn" id="voucherClear" hidden>Xóa</button>
+    </form>
+    <div class="vl-chips" id="voucherStatusChips" role="group" aria-label="Lọc tình trạng voucher">
+      <button type="button" class="btn on" data-vstatus="all">Tất cả <span id="vc-all">0</span></button>
+      <button type="button" class="btn" data-vstatus="unused">Chưa sử dụng <span id="vc-unused">0</span></button>
+      <button type="button" class="btn" data-vstatus="used">Đã sử dụng <span id="vc-used">0</span></button>
+      <button type="button" class="btn" data-vstatus="expired">Hết hiệu lực <span id="vc-expired">0</span></button>
+    </div>
+  </div>
+  <div class="vl-meta-bar"><span id="voucherResultMeta">Đang tải danh sách voucher…</span><span>Cấp mã và đổi trạng thái thực hiện tại trang quản trị</span></div>
+  <div id="voucherResults"></div>`;
+  renderVoucherResults();
+}
+function renderVoucherResults(){
+  const clearBtn=$('#voucherClear');if(clearBtn)clearBtn.hidden=!voucherState.q.trim();
+  const c=voucherState.counts||{all:0,unused:0,used:0,expired:0};
+  for(const k of ['all','unused','used','expired']){const el=$('#vc-'+k);if(el)el.textContent=String(c[k]||0);}
+  $$('[data-vstatus]').forEach(b=>b.classList.toggle('on',b.dataset.vstatus===voucherState.status));
+  const meta=$('#voucherResultMeta'),box=$('#voucherResults');if(!meta||!box)return;
+  if(voucherState.loading){meta.textContent='Đang tra cứu voucher…';if(!voucherState.loaded)box.innerHTML='<p class="hint">Đang tải dữ liệu voucher từ máy chủ…</p>';return;}
+  if(voucherState.error){meta.textContent='Chưa tra cứu được';box.innerHTML=`<p class="hint error" role="alert">${esc(voucherState.error)}</p>`;return;}
+  const statusLabels=(V&&V.voucherIssuedStatuses)||{unused:'Chưa sử dụng',used:'Đã sử dụng',expired:'Hết hiệu lực'};
+  const groupLabels=(V&&V.voucherCustomerGroups)||{individual:'Cá nhân',organization:'Tập thể – Doanh nghiệp',partner:'Đối tác / đại lý nhỏ'};
+  meta.textContent=voucherState.q.trim()?`Tìm thấy ${voucherState.items.length} voucher khớp “${voucherState.q.trim()}”`:`Hiển thị ${voucherState.items.length} voucher`;
+  if(!voucherState.items.length){
+    box.innerHTML=`<div class="vl-empty">${voucherState.q.trim()?'Không tìm thấy mã voucher khớp với từ khóa vừa nhập. Hãy kiểm tra lại mã, số điện thoại hoặc bỏ bộ lọc tình trạng.':'Chưa có mã voucher nào trong nhóm tình trạng này.'}</div>`;
+    return;
+  }
+  box.innerHTML=`<div class="vl-grid">${voucherState.items.map(v=>{
+    const tel=(v.customerPhone||'').replace(/[^\d+]/g,'');
+    return `<article class="vl-card">
+      <div class="vl-card-head">
+        <div><div class="vl-code">${esc(v.code)}</div><div class="vl-type">${esc(v.voucherTypeName||'')}</div></div>
+        <span class="vl-status ${esc(v.effectiveStatus)}">${esc(statusLabels[v.effectiveStatus]||v.effectiveStatus)}</span>
+      </div>
+      <div>
+        <div class="vl-benefit">${esc(v.benefitSummary||'')}</div>
+        <div class="vl-cond">${esc(v.orderRangeText||'')}</div>
+      </div>
+      <div class="vl-info">
+        <div class="vl-info-row"><span>Khách hàng</span><strong>${esc(v.customerName||'')}</strong></div>
+        <div class="vl-info-row"><span>Số điện thoại</span>${tel?`<a href="tel:${esc(tel)}">${esc(v.customerPhone)}</a>`:`<strong>${esc(v.customerPhone||'—')}</strong>`}</div>
+        <div class="vl-info-row"><span>Nhóm</span><strong>${esc(groupLabels[v.customerGroup]||v.customerGroup||'')}${v.customerOrg?' · '+esc(v.customerOrg):''}</strong></div>
+        <div class="vl-info-row"><span>Hạn sử dụng</span><strong>${esc(fmtVoucherDate(v.expiresAt))}</strong></div>
+        ${v.usedAt?`<div class="vl-info-row"><span>Đã sử dụng lúc</span><strong>${esc(fmtD(v.usedAt))}${v.usedOrderCode?' · '+esc(v.usedOrderCode):''}</strong></div>`:''}
+      </div>
+    </article>`;
+  }).join('')}</div>`;
+}
+async function loadVouchers(){
+  voucherState.loading=true;voucherState.error='';renderVoucherResults();
+  try{
+    const sp=new URLSearchParams();
+    if(voucherState.q.trim())sp.set('q',voucherState.q.trim());
+    if(voucherState.status&&voucherState.status!=='all')sp.set('status',voucherState.status);
+    const data=await api('/api/vouchers/lookup?'+sp.toString());
+    voucherState.items=Array.isArray(data.items)?data.items:[];
+    voucherState.counts=data.counts||{all:voucherState.items.length,unused:0,used:0,expired:0};
+    voucherState.loaded=true;
+  }catch(e){voucherState.error=e.message;}
+  finally{voucherState.loading=false;renderVoucherResults();}
 }
 function groupOptions(selected='lan'){return P.groups.map(f=>`<option value="${f}" ${selected===f?'selected':''}>${FN[f].n}</option>`).join('');}
 function renderAdmin(){
@@ -283,6 +358,7 @@ document.addEventListener('input',e=>{
   }
   if(t.id==='qwRegular'){quickState.wRegular=Math.max(0,Math.floor(Number(t.value)||0));updateQuickSummary();return;}
   if(t.id==='qwYellow'){quickState.wYellow=Math.max(0,Math.floor(Number(t.value)||0));updateQuickSummary();return;}
+  if(t.id==='voucherQuery'){voucherState.q=t.value;clearTimeout(voucherState.timer);voucherState.timer=setTimeout(loadVouchers,220);return;}
   if(['cus','qn','nt'].includes(t.id)){q[{cus:'customer',qn:'name',nt:'note'}[t.id]]=t.value;update();}
   if(t.id==='productSearch'||t.id==='productGroup')renderProducts();
   if(t.id==='mq')renderModal();if(t.id==='hq')renderHistory();if(t.id==='adminSearch')renderAdminList();
@@ -307,6 +383,9 @@ document.addEventListener('click',async e=>{
   if(b.dataset.qwPreset){quickState.wRegular=Number(b.dataset.qwPreset);quickState.wYellow=0;if($('#qwRegular'))$('#qwRegular').value=String(quickState.wRegular);if($('#qwYellow'))$('#qwYellow').value='0';updateQuickSummary();return;}
   if(b.dataset.qpBranches){quickState.pBranches=Number(b.dataset.qpBranches);updateQuickSummary();return;}
   if(b.dataset.qpTier){quickState.pTier=b.dataset.qpTier;updateQuickSummary();return;}
+  if(b.dataset.vstatus){voucherState.status=b.dataset.vstatus;loadVouchers();return;}
+  if(b.id==='voucherRefresh'){loadVouchers();return;}
+  if(b.id==='voucherClear'){voucherState.q='';if($('#voucherQuery'))$('#voucherQuery').value='';loadVouchers();return;}
   if(b.id==='copyWholesale'&&PT&&catalog){const w=PT.normalizeWholesale(catalog.settings?.wholesale),c=PT.calculateWholesale({mode:quickState.wMode,regularQty:quickState.wRegular,yellowQty:quickState.wYellow},w);const text=`Báo giá sỉ hoa lan (${c.mode==='preorder'?'Đặt trước':'Tại cửa hàng'}):\n- Tổng: ${c.totalQty} cành (${c.regularQty} cành các màu, ${c.yellowQty} cành vàng)\n- Tiền hàng dự kiến: ${fmtRange(c.totalMin,c.totalMax)}${c.depositMin!=null?'\n- Đặt cọc ('+c.depositPercent+'%): '+fmtRange(c.depositMin,c.depositMax):''}\n(Chưa gồm chậu, trang trí và phí vận chuyển)`;navigator.clipboard?.writeText(text).then(()=>toast('Đã sao chép báo giá sỉ để gửi khách.'),()=>toast('Không sao chép tự động được; hãy chọn tay.'));return;}
   if(b.id==='copyQuickPot'&&PT&&catalog){const qe=PT.normalizeQuickEstimate(catalog.settings?.quickEstimate),c=PT.calculateQuickPot({branches:quickState.pBranches,potTier:quickState.pTier,includeWood:quickState.pWood,includeDecorCombo:quickState.pDecor},qe);const text=`Báo giá ước tính chậu hoa lan:\n- ${c.branches} cành hoa lên chậu: ${fmtRange(c.flowerMin,c.flowerMax)}\n- ${PT.potTiers[quickState.pTier]}: ${fmtRange(c.potMin,c.potMax)}${quickState.pWood?'\n- Lũa (1 khúc): '+fmtRange(c.woodMin,c.woodMax):''}${quickState.pDecor?'\n- Combo trang trí: '+fmtRange(c.decorMin,c.decorMax):''}\n=> Tổng ước tính: ${fmtRange(c.totalMin,c.totalMax)} (chưa gồm phí vận chuyển, chốt theo thực tế)`;navigator.clipboard?.writeText(text).then(()=>toast('Đã sao chép báo giá ước tính để gửi khách.'),()=>toast('Không sao chép tự động được; hãy chọn tay.'));return;}
   if(b.dataset.st||b.hasAttribute('data-remove')){
@@ -326,7 +405,9 @@ document.addEventListener('click',async e=>{
   }
 });
 document.addEventListener('submit',async e=>{
-  const form=e.target;if(!form.closest('#adminBody'))return;e.preventDefault();const button=form.querySelector('button[type="submit"],button:not([type])');if(button.disabled)return;button.disabled=true;
+  const form=e.target;
+  if(form.id==='voucherSearchForm'){e.preventDefault();clearTimeout(voucherState.timer);voucherState.q=$('#voucherQuery')?.value||'';loadVouchers();return;}
+  if(!form.closest('#adminBody'))return;e.preventDefault();const button=form.querySelector('button[type="submit"],button:not([type])');if(button.disabled)return;button.disabled=true;
   try{
     if(form.id==='loginForm'){await api('/api/admin/login',{method:'POST',body:JSON.stringify({password:$('#loginPassword').value})});authenticated=true;renderAdmin();renderHistory();}
     if(form.id==='productForm'){
@@ -352,7 +433,7 @@ $('#mGo').onclick=()=>$('#slip').scrollIntoView({behavior:'smooth'});
 $('#mdX').onclick=$('#mDone').onclick=closeModal;$('#md').onclick=e=>{if(e.target.id==='md')closeModal();};
 document.addEventListener('keydown',e=>{
   if($('#md').hidden)return;if(e.key==='Escape'){closeModal();return;}
-  if(e.key==='Tab'){const focusable=$$('#md button, #md input, #md summary').filter(el=>!el.disabled&&el.getClientRects().length);const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
+  if(e.key==='Tab'){const focusable=$$('#md button, #md input, #md summary').filter(el=>!el.disabled&&el.getClientRects().length);const first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
 });
 window.addEventListener('beforeunload',e=>{if(hasUnsavedChanges()){e.preventDefault();e.returnValue='';}});
 refresh();

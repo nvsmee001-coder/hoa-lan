@@ -7,6 +7,7 @@ const Pricing=require('./pricing');
 const {productMissingWithBase,recipeMissing}=require('./hoa-lan-shop/lib/shared/catalog-readiness.cjs');
 const {normalizeWholesale,normalizeQuickEstimate}=require('./hoa-lan-shop/lib/shared/pricing-tables.cjs');
 const {unifyAdminData,staffTemplate}=require('./hoa-lan-shop/lib/shared/admin-migration.cjs');
+const {effectiveVoucherStatus,formatBenefitSummary,formatOrderRange,matchesVoucherLookup}=require('./hoa-lan-shop/lib/shared/vouchers.cjs');
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const copy=value=>JSON.parse(JSON.stringify(value));
 const ignored=new Set(['revision','updatedAt','sharedUpdatedAt','priceConfirmed','laborConfirmed','reviewed','legacyPricing','legacyItems','salt','hash']);
@@ -98,7 +99,49 @@ async function open({connectionString=process.env.DATABASE_URL,db,requireImport=
     });
   }
   async function deleteQuote(id){if(centralAdmin)fail('Xóa báo giá tại admin chung dathoa.',410);return db.transaction(async c=>{const old=(await c.query('DELETE FROM internal_quotes WHERE id=$1 RETURNING data',[id])).rows[0]?.data;if(old)await audit(c,'internal_quote',id,old.code,'delete','Xóa báo giá nội bộ',old,{});});}
-  return {centralAdmin,read:readDocument,write:writeDocument,updateCatalog,createQuote,deleteQuote,close:()=>owned?owned.end():Promise.resolve(),db};
+  async function lookupVouchers(query={}){
+    const hasTable=(await db.query("SELECT to_regclass('public.vouchers_issued') IS NOT NULL AS ok")).rows[0]?.ok;
+    if(!hasTable)return {items:[],total:0,counts:{all:0,unused:0,used:0,expired:0}};
+    const rows=(await db.query('SELECT code,voucher_type_id,status,customer_group,customer_name,customer_phone,customer_org,benefit_override,snapshot,used_order_code,issued_at,expires_at,used_at FROM vouchers_issued ORDER BY issued_at DESC LIMIT 1000')).rows;
+    const all=rows.map(r=>{
+      const snap=r.snapshot||{};
+      const expiresAt=r.expires_at?new Date(r.expires_at).toISOString():null;
+      const issuedAt=r.issued_at?new Date(r.issued_at).toISOString():null;
+      const usedAt=r.used_at?new Date(r.used_at).toISOString():null;
+      const effectiveStatus=effectiveVoucherStatus({status:r.status,expiresAt});
+      return {
+        code:r.code,
+        voucherTypeId:r.voucher_type_id,
+        voucherTypeName:snap.name||r.voucher_type_id,
+        benefitSummary:formatBenefitSummary(snap,r.benefit_override),
+        orderRangeText:formatOrderRange(snap.minOrderAmount,snap.maxOrderAmount),
+        minOrderAmount:snap.minOrderAmount==null?0:Number(snap.minOrderAmount),
+        maxOrderAmount:snap.maxOrderAmount==null?null:Number(snap.maxOrderAmount),
+        customerGroup:r.customer_group,
+        customerName:r.customer_name,
+        customerPhone:r.customer_phone,
+        customerOrg:r.customer_org||'',
+        effectiveStatus,
+        issuedAt,
+        expiresAt,
+        usedAt,
+        usedOrderCode:r.used_order_code||''
+      };
+    });
+    const q=String(query.q||''),status=String(query.status||'all');
+    const items=all.filter(v=>matchesVoucherLookup(v,q,status)).slice(0,100);
+    return {
+      items,
+      total:items.length,
+      counts:{
+        all:all.length,
+        unused:all.filter(v=>v.effectiveStatus==='unused').length,
+        used:all.filter(v=>v.effectiveStatus==='used').length,
+        expired:all.filter(v=>v.effectiveStatus==='expired').length
+      }
+    };
+  }
+  return {centralAdmin,read:readDocument,write:writeDocument,updateCatalog,createQuote,deleteQuote,lookupVouchers,close:()=>owned?owned.end():Promise.resolve(),db};
 }
 
 async function importLegacy({db,dataDir}){

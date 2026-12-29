@@ -28,6 +28,8 @@ async function handle(req:NextRequest){try{scheduleMediaMaintenance();
  let input:Record<string,any>={};if(!['GET','HEAD'].includes(method)){if(!req.headers.get('content-type')?.startsWith('application/json'))throw new shop.ShopError('Cần dữ liệu JSON.',415);const raw=new TextDecoder().decode(await limitedBody(req,150000));try{input=JSON.parse(raw);}catch{throw new shop.ShopError('Dữ liệu chưa hợp lệ.');}if(!input||Array.isArray(input)||typeof input!=='object')throw new shop.ShopError('Dữ liệu chưa hợp lệ.');}
  const json=(value:unknown,status=200)=>NextResponse.json(value,{status,headers:{'Cache-Control':'no-store'}});
  if(route==='catalog'&&method==='GET')return json(await shop.publicCatalog());
+ if(route==='event/voucher'&&method==='GET')return json(await shop.publicVoucherEvent(req.nextUrl.searchParams.get('type')||req.nextUrl.searchParams.get('v')||''));
+ if(route==='event/voucher/register'&&method==='POST'){rate('voucher-reg:'+ip,15,60000);return json(await shop.createVoucherRegistration(input),201);}
  if(route==='quotes'&&method==='POST'){rate('quote:'+ip,120,60000);return json(await shop.createQuote(input as any));}
  if(route==='consultations'&&method==='POST'){rate('order:'+ip,15,60000);return json(await shop.createConsultation(input),201);}
  if(route==='wholesale-orders'&&method==='POST'){rate('order:'+ip,15,60000);return json(await shop.createWholesaleOrder(input),201);}
@@ -51,6 +53,12 @@ async function handle(req:NextRequest){try{scheduleMediaMaintenance();
  if(route==='admin/orders'&&method==='GET')return json(req.nextUrl.searchParams.has('page')?await shop.adminOrders(Object.fromEntries(req.nextUrl.searchParams)):await shop.adminOrders());
  if(route.startsWith('admin/orders/')&&method==='GET')return json(await shop.adminOrder(route.slice(13)));
  if(route.startsWith('admin/orders/')&&method==='PUT')return json(await shop.updateOrder(route.slice(13),input));
+ if(route==='admin/vouchers'&&method==='GET')return json(await shop.adminVoucherOverview(Object.fromEntries(req.nextUrl.searchParams)));
+ if(route==='admin/vouchers/types'&&method==='PUT')return json(await shop.saveVoucherType(input));
+ if(route.startsWith('admin/vouchers/types/')&&method==='DELETE')return json(await shop.deleteVoucherType(decodeURIComponent(route.slice('admin/vouchers/types/'.length))));
+ if(route==='admin/vouchers/issue'&&method==='POST')return json(await shop.issueVoucher(input),201);
+ if(route.startsWith('admin/vouchers/registrations/')&&route.endsWith('/reject')&&method==='POST')return json(await shop.rejectVoucherRegistration(route.slice('admin/vouchers/registrations/'.length,-'/reject'.length),input));
+ if(route.startsWith('admin/vouchers/issued/')&&method==='PUT')return json(await shop.updateIssuedVoucher(route.slice('admin/vouchers/issued/'.length),input));
  if(route==='admin/password'&&method==='PUT'){await shop.changePassword(input.currentPassword,input.newPassword,token!);return json({ok:true});}
  throw new shop.ShopError('Không tìm thấy đường dẫn.',404);
  }catch(e){if(e instanceof shop.ShopError)return NextResponse.json({error:e.message},{status:e.status});console.error('Shop API:',e);return NextResponse.json({error:'Chưa thực hiện được yêu cầu. Vui lòng thử lại sau.'},{status:500});}}

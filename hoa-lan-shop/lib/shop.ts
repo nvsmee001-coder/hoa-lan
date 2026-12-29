@@ -15,6 +15,7 @@ export {createConsultation} from './consultations';
 export {auditHistory} from './audit';
 export {internalGuides,saveInternalGuide,internalQuotes,deleteInternalQuote} from './internal-admin';
 export {internal,calculate,validateCustomerPot,publicCatalog,adminCatalog,createQuote,saveCatalog,deleteCatalog} from './shop-catalog';
+export {publicVoucherEvent,createVoucherRegistration,adminVoucherOverview,saveVoucherType,deleteVoucherType,issueVoucher,rejectVoucherRegistration,updateIssuedVoucher,lookupVouchers} from './vouchers';
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 export async function createOrder(input:Record<string,unknown>){
  const key=clean(input.idempotencyKey,'Mã gửi yêu cầu',100),quoteId=clean(input.quoteId,'Báo giá',100);

@@ -4,6 +4,7 @@ import {randomBytes,scryptSync} from 'node:crypto';
 import {products,recipes,settings,guides} from './seed';
 import {migrateProduct,migrateSettings,migrateRecipe} from './catalog-migration';
 import {unifyAdminData} from './shared/admin-migration.cjs';
+import {defaultVoucherTypes} from './shared/vouchers.cjs';
 type Connection={query:<T=Record<string,unknown>>(sql:string,values?:unknown[])=>Promise<{rows:T[]}>;release?:()=>void};
 type Database={query:Connection['query'];transaction:<T>(fn:(c:Connection)=>Promise<T>)=>Promise<T>;close:()=>Promise<void>};
 declare global {var shopDatabase:Promise<Database>|undefined;}
@@ -119,6 +120,18 @@ async function open():Promise<Database>{
    if(!(await c.query('SELECT version FROM migrations WHERE version=9')).rows.length){
      await c.query('CREATE TABLE IF NOT EXISTS catalog_imports(id text PRIMARY KEY,fingerprint text NOT NULL,result jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now())');
      await c.query('INSERT INTO migrations(version) VALUES(9)');
+   }
+   if(!(await c.query('SELECT version FROM migrations WHERE version=10')).rows.length){
+     for(const statement of [
+       'CREATE TABLE IF NOT EXISTS voucher_types(id text PRIMARY KEY,data jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now())',
+       "CREATE TABLE IF NOT EXISTS voucher_registrations(id text PRIMARY KEY,code text UNIQUE NOT NULL,idempotency_key text UNIQUE NOT NULL,request_hash text NOT NULL,status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),customer_group text NOT NULL CHECK(customer_group IN ('individual','organization','partner')),name text NOT NULL,phone text NOT NULL,organization text NOT NULL DEFAULT '',email text NOT NULL DEFAULT '',desired_amount bigint,budget_label text NOT NULL DEFAULT '',note text NOT NULL DEFAULT '',source_channel text NOT NULL DEFAULT 'direct',source_voucher_type_id text NOT NULL DEFAULT '',issued_voucher_id text,admin_note text NOT NULL DEFAULT '',created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now())",
+       "CREATE TABLE IF NOT EXISTS vouchers_issued(id text PRIMARY KEY,code text UNIQUE NOT NULL,voucher_type_id text NOT NULL REFERENCES voucher_types(id),registration_id text REFERENCES voucher_registrations(id),status text NOT NULL DEFAULT 'unused' CHECK(status IN ('unused','used','revoked')),customer_group text NOT NULL CHECK(customer_group IN ('individual','organization','partner')),customer_name text NOT NULL,customer_phone text NOT NULL,customer_org text NOT NULL DEFAULT '',customer_email text NOT NULL DEFAULT '',desired_amount bigint,benefit_override text NOT NULL DEFAULT '',snapshot jsonb NOT NULL,admin_note text NOT NULL DEFAULT '',used_order_code text NOT NULL DEFAULT '',issued_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz,used_at timestamptz,updated_at timestamptz NOT NULL DEFAULT now())",
+       'CREATE INDEX IF NOT EXISTS voucher_reg_status_idx ON voucher_registrations(status,created_at DESC)',
+       'CREATE INDEX IF NOT EXISTS voucher_issued_created_idx ON vouchers_issued(issued_at DESC)',
+       'CREATE INDEX IF NOT EXISTS voucher_issued_code_idx ON vouchers_issued(upper(code))'
+     ])await c.query(statement);
+     for(const vt of defaultVoucherTypes)await c.query('INSERT INTO voucher_types(id,data) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING',[vt.id,JSON.stringify(vt)]);
+     await c.query('INSERT INTO migrations(version) VALUES(10)');
    }
  });}catch(e){await db.close();throw e;}return db;
 }

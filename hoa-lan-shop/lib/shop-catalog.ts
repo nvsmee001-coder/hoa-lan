@@ -29,8 +29,12 @@ export function validateCustomerPot(items:Choice[],products:Product[],required=f
 export async function publicCatalog(){return publicCatalogData(await internal());}
 export async function adminCatalog(){
  const d=await internal();
- const counts=await(await database()).query<{status:string;count:string}>('SELECT status,count(*)::text AS count FROM orders GROUP BY status');
- return {...d,settings:{...d.settings,wholesale:normalizeWholesale(d.settings.wholesale),quickEstimate:normalizeQuickEstimate(d.settings.quickEstimate)},overview:{ordersByStatus:Object.fromEntries(counts.rows.map(r=>[r.status,Number(r.count)]))},products:d.products.map(p=>({...p,baseRule:d.baseRules.find(r=>r.potId===p.id)||null,missing:productMissingWithBase(p,d.products,d.baseRules),issue:productIssue(p,d.products,d.baseRules)})),recipes:d.recipes.map(r=>({...r,missing:recipeMissing(r,d.products,d.baseRules),reviewed:!recipeIssues(r,d).length,issues:recipeIssues(r,d)})),review:{incompleteProducts:d.products.filter(p=>p.f!=='tt'&&productMissingWithBase(p,d.products,d.baseRules).length).length,incompleteRecipes:d.recipes.filter(r=>recipeMissing(r,d.products,d.baseRules).length).length,flowers:0,labor:false,recipes:d.recipes.filter(r=>recipeIssues(r,d).length).length}};
+ const db=await database();
+ const [counts,vCounts]=await Promise.all([
+  db.query<{status:string;count:string}>('SELECT status,count(*)::text AS count FROM orders GROUP BY status'),
+  db.query<{count:string}>("SELECT count(*)::text AS count FROM voucher_registrations WHERE status='pending'")
+ ]);
+ return {...d,settings:{...d.settings,wholesale:normalizeWholesale(d.settings.wholesale),quickEstimate:normalizeQuickEstimate(d.settings.quickEstimate)},overview:{ordersByStatus:Object.fromEntries(counts.rows.map(r=>[r.status,Number(r.count)])),pendingVouchers:Number(vCounts.rows[0]?.count||0)},products:d.products.map(p=>({...p,baseRule:d.baseRules.find(r=>r.potId===p.id)||null,missing:productMissingWithBase(p,d.products,d.baseRules),issue:productIssue(p,d.products,d.baseRules)})),recipes:d.recipes.map(r=>({...r,missing:recipeMissing(r,d.products,d.baseRules),reviewed:!recipeIssues(r,d).length,issues:recipeIssues(r,d)})),review:{incompleteProducts:d.products.filter(p=>p.f!=='tt'&&productMissingWithBase(p,d.products,d.baseRules).length).length,incompleteRecipes:d.recipes.filter(r=>recipeMissing(r,d.products,d.baseRules).length).length,flowers:0,labor:false,recipes:d.recipes.filter(r=>recipeIssues(r,d).length).length}};
 }
 
 export async function createQuote(input:{items:Choice[];revision:number;recipeId?:string}){

@@ -1,0 +1,48 @@
+/* Admin Voucher Management tab styling matching dathoa.smee.vn/quan-tri */
+.voucher-admin-subtabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.voucher-admin-subtabs button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid #dce5d5;background:#fff;color:#4a6049;font-size:13px;font-weight:500;cursor:pointer}
+.voucher-admin-subtabs button.active{background:#315d47;border-color:#315d47;color:#fff}
+.voucher-admin-subtabs b{font-size:11px;font-weight:600;padding:1px 6px;border-radius:99px;background:#edf3e7;color:#315d47}
+.voucher-admin-subtabs button.active b{background:#ffffff26;color:#fff}
+
+.voucher-status-pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;line-height:1.3;white-space:nowrap}
+.voucher-status-pill.pending{background:#fef6e4;color:#8a5a08}
+.voucher-status-pill.approved,.voucher-status-pill.unused{background:#e7f3e4;color:#27593b}
+.voucher-status-pill.used{background:#eef1f4;color:#4b5b6b}
+.voucher-status-pill.rejected,.voucher-status-pill.expired{background:#fbeee9;color:#993824}
+
+.voucher-code-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;font-weight:700;letter-spacing:.04em;color:#224833}
+.voucher-code-hero{background:#f3f8ef;border:1px solid #d8e5d0;border-radius:10px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.voucher-code-hero strong{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;letter-spacing:.05em;color:#214632;display:block}
+.voucher-code-hero small{display:block;font-size:12px;color:#5c725b;margin-top:2px}
+.voucher-code-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.voucher-suggest-box{background:#eef6e8;border:1px solid #cfe0c4;border-radius:10px;padding:13px 14px;margin:14px 0 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.voucher-suggest-box small{display:block;font-size:11px;font-weight:600;color:#46694a;margin-bottom:2px}
+.voucher-suggest-box strong{display:block;font-size:14px;color:#1f432f}
+.voucher-suggest-box span{display:block;font-size:12px;color:#49624c;margin-top:2px}
+
+.voucher-detail-dl{margin:0 0 16px;display:grid;gap:8px;padding:12px 14px;border-radius:10px;background:#fafcf8;border:1px solid #e4ecde;font-size:13px}
+.voucher-detail-dl>div{display:flex;justify-content:space-between;gap:12px}
+.voucher-detail-dl dt{color:#657863;flex-shrink:0}
+.voucher-detail-dl dd{margin:0;color:#233627;font-weight:500;text-align:right;overflow-wrap:anywhere}
+
+.voucher-qr-box{background:#f7faf4;border:1px solid #dce6d4;border-radius:10px;padding:14px;margin-bottom:18px;display:grid;gap:10px}
+.voucher-qr-box h3{margin:0;font-size:14px;font-weight:600;color:#234632}
+.voucher-qr-box p{margin:0;font-size:12px;color:#5b6f59;line-height:1.55}
+.voucher-qr-url{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;background:#fff;border:1px solid #d9e3d2;border-radius:7px;padding:9px 11px;color:#234532;word-break:break-all}
+.voucher-qr-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.voucher-qr-controls select,.voucher-qr-controls input{min-height:36px;padding:6px 10px;border:1px solid #d7e1d0;border-radius:7px;background:#fff;font-size:13px}
+
+.voucher-group-checks{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px}
+.voucher-group-checks label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#2c4230;cursor:pointer;margin:0}
+.voucher-group-checks input{width:16px;height:16px;accent-color:#315d47}
+
+.voucher-admin-list-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%}
+.voucher-admin-list-row>div{min-width:0}
+.voucher-admin-list-row strong{display:block;font-size:13px;color:#223828;line-height:1.4}
+.voucher-admin-list-row small{display:block;font-size:11px;color:#6b7d68;margin-top:3px;line-height:1.45}
+
+.voucher-inline-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.voucher-danger-btn{min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid #e6c4bc;background:#fff;color:#9b2f1f;font-size:13px;font-weight:500;cursor:pointer}
+.voucher-danger-btn:hover{background:#fdf2ef}
