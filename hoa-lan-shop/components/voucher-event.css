@@ -1,51 +1,89 @@
-/* Editorial Van Orchids luxury event styling for /event/voucher (desktop + mobile) */
+/* Focused Van Orchids voucher registration page:
+ * - Full-bleed softly blurred floral backdrop behind the entire page (no separate boxed hero banner)
+ * - Single bold headline ("Voucher dành cho bạn") with zero clutter
+ * - Clear 2-mode layout:
+ *     1) Landscape & square screens (>= 820px and not narrow portrait): Budget selector + Form side-by-side above the fold
+ *     2) Portrait screens (phones / < 820px): Compact 2x2 visual budget chips right above the contact form
+ */
 .vo-page{
+  position:relative;
   min-height:100vh;
-  background:#f9f5ee;
+  background:#2d0d17;
   color:#2b181d;
   font-family:'Be Vietnam Pro',system-ui,-apple-system,sans-serif;
-  padding-bottom:calc(64px + env(safe-area-inset-bottom));
+  padding-bottom:calc(40px + env(safe-area-inset-bottom));
+  overflow-x:clip;
 }
 
+/* Softly blurred full-page botanical backdrop */
+.vo-bg{
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  overflow:hidden;
+}
+.vo-bg-img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 35%;
+  transform:scale(1.08);
+  filter:blur(10px) saturate(.92);
+  opacity:.52;
+  display:block;
+}
+.vo-bg-veil{
+  position:absolute;
+  inset:0;
+  background:
+    radial-gradient(ellipse at 50% 0%,#4d1527cc 0%,#280a13e6 78%),
+    linear-gradient(to bottom,#380f1c80 0%,#240912d9 100%);
+}
+
+.vo-layer{
+  position:relative;
+  z-index:1;
+}
+
+/* Minimal translucent top bar */
 .vo-header{
-  position:sticky;
-  top:0;
-  z-index:40;
-  background:#fbf8f3f0;
-  backdrop-filter:blur(12px);
-  -webkit-backdrop-filter:blur(12px);
-  border-bottom:1px solid #e9dfd1;
+  border-bottom:1px solid #f4dfc024;
+  background:#270a1366;
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
 }
 .vo-header-inner{
-  max-width:1000px;
+  max-width:1080px;
   width:calc(100% - 36px);
   margin:0 auto;
-  min-height:62px;
+  min-height:56px;
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:14px;
+  gap:12px;
 }
 .vo-brand{
   display:inline-flex;
   align-items:center;
-  gap:11px;
+  gap:10px;
   text-decoration:none;
-  color:#4e1627;
+  color:#f9ecd6;
 }
 .vo-brand-emblem{
-  width:34px;
-  height:34px;
-  border-radius:10px;
-  background:#4e1627;
-  color:#e8cfa0;
+  width:32px;
+  height:32px;
+  border-radius:9px;
+  background:#ffffff14;
+  border:1px solid #e8cfa04d;
+  color:#ebd2a2;
   display:grid;
   place-items:center;
   flex-shrink:0;
 }
 .vo-brand-text{
   font-family:'Noto Serif',serif;
-  font-size:20px;
+  font-size:19px;
   font-weight:600;
   letter-spacing:.02em;
   line-height:1.1;
@@ -54,344 +92,245 @@
   display:inline-flex;
   align-items:center;
   gap:6px;
-  padding:8px 15px;
-  min-height:38px;
+  padding:7px 14px;
+  min-height:36px;
   border-radius:99px;
-  border:1px solid #dccbb4;
-  background:#fff;
-  color:#4e1627;
+  border:1px solid #e8cfa04d;
+  background:#ffffff12;
+  color:#f8ead1;
   text-decoration:none;
   font-size:13px;
   font-weight:500;
   white-space:nowrap;
   transition:background-color .15s,border-color .15s;
 }
-.vo-store-link:hover{background:#f5ede1;border-color:#c4a678}
+.vo-store-link:hover{background:#ffffff24;border-color:#e8cfa088}
 
 .vo-container{
-  max-width:1000px;
+  max-width:1080px;
   width:calc(100% - 36px);
   margin:0 auto;
 }
 
-/* 1. Editorial Hero Banner */
-.vo-hero{
-  margin-top:24px;
-  position:relative;
+/* Single bold opening line — no box, no eyebrow, no paragraph clutter */
+.vo-title-bar{
+  padding:28px 0 22px;
+  text-align:center;
+}
+.vo-title-bar h1{
+  font-family:'Noto Serif',serif;
+  font-size:clamp(28px,3.8vw,42px);
+  font-weight:500;
+  line-height:1.2;
+  letter-spacing:-.01em;
+  color:#fff8ec;
+  margin:0;
+  text-shadow:0 2px 18px #18040a66;
+}
+
+/* Unified workspace shell: Landscape & Square (>= 820px) puts budget tiles + form side-by-side in one screen */
+.vo-workspace{
+  background:#fbf8f3f7;
+  border:1px solid #e9dcc8;
   border-radius:20px;
-  overflow:hidden;
-  background:#3b101e;
-  min-height:360px;
-  display:flex;
-  align-items:flex-end;
-  box-shadow:0 18px 48px #300d1822;
-}
-.vo-hero-img{
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  object-fit:cover;
-  object-position:center 38%;
-  display:block;
-}
-.vo-hero-scrim{
-  position:absolute;
-  inset:0;
-  background:linear-gradient(100deg,#2a0913e6 0%,#3a0f1dc4 46%,#2a09134d 100%),linear-gradient(to top,#22070fd9 0%,transparent 52%);
-}
-.vo-hero-content{
-  position:relative;
-  z-index:2;
-  max-width:590px;
-  padding:42px 44px;
-  color:#fdf9f2;
-}
-.vo-eyebrow{
-  display:inline-block;
-  font-size:12px;
-  font-weight:500;
-  color:#e8cfa0;
-  padding-bottom:8px;
-  margin-bottom:12px;
-  border-bottom:1px solid #e8cfa066;
-}
-.vo-hero h1{
-  font-family:'Noto Serif',serif;
-  font-size:clamp(28px,3.6vw,40px);
-  line-height:1.25;
-  font-weight:500;
-  color:#fffaf2;
-  margin:0 0 14px;
-  letter-spacing:-.015em;
-}
-.vo-hero p{
-  font-size:15px;
-  line-height:1.72;
-  color:#f2e5d4;
-  margin:0;
-}
-.vo-invite-note{
-  margin-top:16px;
-  display:inline-flex;
-  align-items:center;
-  gap:8px;
-  padding:7px 13px;
-  border-radius:99px;
-  background:#ffffff17;
-  border:1px solid #e8cfa04d;
-  color:#f5e4c3;
-  font-size:12px;
-  font-weight:500;
+  padding:26px 28px;
+  box-shadow:0 24px 60px #1203084d;
+  display:grid;
+  grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);
+  gap:28px;
+  align-items:start;
 }
 
-/* 2. Orchid Showcase Tiers */
-.vo-section{
-  margin-top:40px;
-}
-.vo-section-head{
-  margin-bottom:20px;
-  max-width:660px;
-}
-.vo-section-head h2{
+.vo-col-title{
   font-family:'Noto Serif',serif;
-  font-size:clamp(22px,2.5vw,28px);
+  font-size:18px;
+  font-weight:600;
+  color:#3c1220;
+  margin:0 0 12px;
   line-height:1.3;
-  font-weight:500;
-  color:#3b111e;
-  margin:0 0 6px;
-}
-.vo-section-head p{
-  font-size:14px;
-  line-height:1.68;
-  color:#665056;
-  margin:0;
 }
 
+/* Compact visual budget tiles (background photo illustrates orchid style, NOT giant product cards) */
 .vo-tier-grid{
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:18px;
+  gap:10px;
 }
-.vo-tier-card{
+.vo-tier-tile{
   position:relative;
   display:flex;
   flex-direction:column;
+  justify-content:flex-end;
   text-align:left;
-  padding:0;
-  border-radius:16px;
+  height:126px;
+  padding:12px 13px;
+  border-radius:13px;
   overflow:hidden;
-  background:#fff;
-  border:1.5px solid #e7ddd0;
+  border:2px solid transparent;
+  background:#3c1421;
   cursor:pointer;
-  transition:border-color .18s,box-shadow .18s,transform .18s;
+  transition:transform .16s,border-color .16s,box-shadow .16s;
 }
-.vo-tier-card:hover{
-  border-color:#c6a36b;
-  box-shadow:0 12px 30px #3a121f14;
-  transform:translateY(-2px);
+.vo-tier-tile:hover{
+  transform:translateY(-1px);
+  border-color:#d4b378;
 }
-.vo-tier-card.selected{
-  border-color:#4e1627;
-  box-shadow:0 0 0 2px #4e162724,0 14px 32px #4e16271c;
+.vo-tier-tile.selected{
+  border-color:#d8b36d;
+  box-shadow:0 0 0 2px #4e1627,0 10px 24px #3c101d30;
 }
-.vo-tier-media{
-  position:relative;
-  width:100%;
-  aspect-ratio:4/3;
-  background:#efe7dc;
-  overflow:hidden;
-}
-.vo-tier-media img{
+.vo-tier-bg{
+  position:absolute;
+  inset:0;
   width:100%;
   height:100%;
   object-fit:cover;
   display:block;
-  transition:transform .35s ease;
+  transition:transform .3s ease;
 }
-.vo-tier-card:hover .vo-tier-media img{
-  transform:scale(1.03);
-}
-.vo-tier-media-fallback{
-  width:100%;
-  height:100%;
-  display:grid;
-  place-items:center;
-  color:#8f7268;
-  background:linear-gradient(145deg,#efe6d9,#e5d6c3);
-}
-.vo-tier-price-tag{
+.vo-tier-tile:hover .vo-tier-bg{transform:scale(1.04)}
+.vo-tier-scrim{
   position:absolute;
-  left:14px;
-  bottom:12px;
-  padding:6px 12px;
-  border-radius:99px;
-  background:#2d0c16db;
-  backdrop-filter:blur(6px);
-  -webkit-backdrop-filter:blur(6px);
-  color:#f6e2bb;
-  font-size:13px;
-  font-weight:600;
-  letter-spacing:.01em;
+  inset:0;
+  background:linear-gradient(to top,#1e070ee8 0%,#2b0b15a8 52%,#2b0b1533 100%);
+}
+.vo-tier-tile.selected .vo-tier-scrim{
+  background:linear-gradient(to top,#2b0914f0 0%,#421121a6 55%,#42112138 100%);
 }
 .vo-tier-check{
   position:absolute;
-  top:12px;
-  right:12px;
-  width:30px;
-  height:30px;
+  top:9px;
+  right:9px;
+  z-index:2;
+  width:24px;
+  height:24px;
   border-radius:50%;
-  background:#4e1627;
-  color:#f5dfb3;
+  background:#e8c787;
+  color:#380e1b;
   display:grid;
   place-items:center;
-  box-shadow:0 4px 12px #1c050c40;
 }
-.vo-tier-body{
-  padding:16px 18px 18px;
+.vo-tier-text{
+  position:relative;
+  z-index:2;
   display:grid;
-  gap:6px;
-  flex:1;
+  gap:2px;
 }
-.vo-tier-body h3{
-  font-family:'Noto Serif',serif;
-  font-size:18px;
-  font-weight:500;
-  color:#34101b;
-  margin:0;
-  line-height:1.35;
+.vo-tier-price{
+  font-size:15px;
+  font-weight:700;
+  color:#fce9c5;
+  line-height:1.25;
 }
-.vo-tier-body p{
-  font-size:13px;
-  line-height:1.65;
-  color:#665257;
-  margin:0;
-}
-
-/* Custom budget bar */
-.vo-custom-budget{
-  margin-top:16px;
-  padding:16px 20px;
-  border-radius:14px;
-  background:#fffdf9;
-  border:1px solid #e6dbcd;
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(220px,320px);
-  gap:14px 20px;
-  align-items:center;
-}
-.vo-custom-budget-copy strong{
-  display:block;
-  font-size:14px;
+.vo-tier-name{
+  font-size:12.5px;
   font-weight:600;
-  color:#3a131f;
-  margin-bottom:3px;
+  color:#fff;
+  line-height:1.3;
 }
-.vo-custom-budget-copy span{
-  display:block;
-  font-size:13px;
-  color:#6e595e;
-  line-height:1.55;
+.vo-tier-summary{
+  font-size:11px;
+  color:#ebd8c5;
+  line-height:1.35;
+  display:-webkit-box;
+  -webkit-line-clamp:1;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
 }
-.vo-input-wrap{display:grid;gap:5px}
-.vo-amount-preview{font-size:12px;color:#7a4e2e;font-weight:500}
 
-/* 3. Contact Form */
-.vo-form-card{
-  margin-top:32px;
-  background:#fff;
-  border:1px solid #e6dbcd;
-  border-radius:18px;
-  padding:32px 34px;
-  box-shadow:0 12px 36px #310f1a0d;
+/* Custom budget input right below the 2x2 tiles */
+.vo-custom-row{
+  margin-top:12px;
+  display:grid;
+  gap:5px;
+}
+.vo-custom-row label{
+  display:grid;
+  gap:5px;
+  font-size:12.5px;
+  font-weight:600;
+  color:#48242e;
+}
+.vo-amount-preview{
+  font-size:12px;
+  color:#7a4e2e;
+  font-weight:500;
+}
+
+/* Form column */
+.vo-form-col{
+  padding-left:24px;
+  border-left:1px solid #e9dfd1;
 }
 .vo-form-head{
-  margin-bottom:22px;
-  padding-bottom:16px;
-  border-bottom:1px solid #efe7dc;
   display:flex;
-  align-items:flex-end;
+  align-items:center;
   justify-content:space-between;
-  gap:14px;
+  gap:10px;
   flex-wrap:wrap;
+  margin-bottom:12px;
 }
-.vo-form-head h2{
-  font-family:'Noto Serif',serif;
-  font-size:24px;
-  font-weight:500;
-  color:#3b111e;
-  margin:0 0 5px;
-}
-.vo-form-head p{
-  font-size:14px;
-  line-height:1.6;
-  color:#675358;
-  margin:0;
-}
-.vo-selection-recap{
-  padding:8px 14px;
-  border-radius:10px;
-  background:#f8f1e6;
-  border:1px solid #e4d2b6;
+.vo-form-head .vo-col-title{margin:0}
+.vo-recap-chip{
+  padding:4px 10px;
+  border-radius:99px;
+  background:#f3e8d7;
   color:#4e1627;
-  font-size:13px;
+  font-size:12px;
   font-weight:600;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
 }
 
-.vo-fields{display:grid;gap:16px}
-.vo-field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.vo-fields label,.vo-input-wrap label{
+.vo-fields{display:grid;gap:11px}
+.vo-field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vo-fields label{
   display:grid;
-  gap:6px;
-  font-size:13px;
+  gap:5px;
+  font-size:12.5px;
   font-weight:600;
-  color:#3d2229;
+  color:#42232c;
 }
-.vo-opt{font-weight:400;color:#826c71;font-size:12px}
+.vo-opt{font-weight:400;color:#846f75;font-size:11.5px}
 .vo-input{
   width:100%;
-  min-height:46px;
-  padding:11px 14px;
-  border-radius:10px;
-  border:1px solid #dfd3c4;
-  background:#fffdfa;
+  min-height:44px;
+  padding:9px 12px;
+  border-radius:9px;
+  border:1px solid #dcd0c0;
+  background:#fff;
   color:#2b181d;
   font-size:16px;
-  line-height:1.45;
+  line-height:1.4;
   transition:border-color .15s,box-shadow .15s;
 }
-textarea.vo-input{min-height:88px;resize:vertical}
+textarea.vo-input{min-height:66px;resize:vertical}
 .vo-input:focus{
   outline:none;
   border-color:#681e34;
-  box-shadow:0 0 0 3px #681e341a;
-  background:#fff;
+  box-shadow:0 0 0 3px #681e341c;
 }
 
 .vo-error{
-  margin:14px 0 0;
-  padding:12px 14px;
-  border-radius:10px;
+  margin:10px 0 0;
+  padding:10px 12px;
+  border-radius:9px;
   background:#fdf2f0;
   border:1px solid #eac2bc;
   color:#8f251b;
   font-size:13px;
-  line-height:1.5;
+  line-height:1.45;
 }
 
-.vo-submit-row{
-  margin-top:22px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:16px;
-  flex-wrap:wrap;
-}
 .vo-submit-btn{
-  min-height:50px;
-  padding:12px 28px;
+  margin-top:14px;
+  width:100%;
+  min-height:48px;
+  padding:11px 20px;
   border:0;
-  border-radius:11px;
+  border-radius:10px;
   background:#4e1627;
   color:#fdf6ea;
   font-size:15px;
@@ -401,86 +340,79 @@ textarea.vo-input{min-height:88px;resize:vertical}
   align-items:center;
   justify-content:center;
   gap:8px;
-  transition:background-color .15s,transform .12s;
+  transition:background-color .15s;
 }
 .vo-submit-btn:hover:not(:disabled){background:#3a0f1c}
 .vo-submit-btn:disabled{opacity:.65;cursor:not-allowed}
-.vo-privacy-note{
-  font-size:12px;
-  line-height:1.6;
-  color:#766166;
-  margin:0;
-  max-width:440px;
-}
 
-/* 4. Confirmation Card */
+/* Confirmation card */
 .vo-success-wrap{
-  max-width:640px;
-  margin:34px auto 0;
+  max-width:560px;
+  margin:10px auto 0;
 }
 .vo-success-card{
-  background:#fff;
-  border:1px solid #e6dbcd;
+  background:#fbf8f3fa;
+  border:1px solid #e9dcc8;
   border-radius:18px;
   overflow:hidden;
-  box-shadow:0 16px 42px #310f1a12;
+  box-shadow:0 22px 54px #1203084d;
 }
 .vo-success-banner{
   background:linear-gradient(125deg,#4e1627,#681e34);
   color:#fdf8ef;
-  padding:28px 30px;
+  padding:22px 24px;
 }
 .vo-success-badge{
-  width:44px;
-  height:44px;
-  border-radius:12px;
+  width:40px;
+  height:40px;
+  border-radius:11px;
   background:#ffffff1c;
   color:#ecd29f;
   display:grid;
   place-items:center;
-  margin-bottom:14px;
+  margin-bottom:10px;
 }
-.vo-success-banner h1{
+.vo-success-banner h2{
   font-family:'Noto Serif',serif;
-  font-size:26px;
+  font-size:23px;
   font-weight:500;
-  margin:0 0 8px;
+  margin:0 0 6px;
   color:#fffaf0;
 }
 .vo-success-banner p{
-  font-size:14px;
-  line-height:1.68;
+  font-size:13.5px;
+  line-height:1.6;
   color:#f0dfd0;
   margin:0;
 }
 .vo-success-body{
-  padding:24px 30px 28px;
+  padding:20px 24px 24px;
 }
 .vo-code-box{
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:12px;
+  gap:10px;
   flex-wrap:wrap;
-  padding:14px 16px;
-  border-radius:12px;
-  background:#faf4ea;
-  border:1px solid #e6d5ba;
-  margin-bottom:18px;
+  padding:12px 14px;
+  border-radius:11px;
+  background:#f5ecdf;
+  border:1px solid #e4d1b4;
+  margin-bottom:16px;
 }
-.vo-code-box small{display:block;font-size:12px;color:#745848;margin-bottom:2px}
-.vo-code-box strong{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;letter-spacing:.04em;color:#4e1627}
+.vo-code-box small{display:block;font-size:11.5px;color:#745848;margin-bottom:2px}
+.vo-code-box strong{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:19px;letter-spacing:.04em;color:#4e1627}
 .vo-code-status{font-size:12px;font-weight:600;color:#6c462b}
 
 .vo-dl{
-  margin:0 0 20px;
+  margin:0 0 18px;
   display:grid;
-  gap:9px;
-  font-size:14px;
-  border-top:1px solid #efe7dc;
-  padding-top:14px;
+  gap:8px;
+  font-size:13.5px;
+  border-top:1px solid #eae0d2;
+  padding-top:12px;
 }
-.vo-dl>div{display:flex;justify-content:space-between;gap:14px}
+.vo-dl>div{display:flex;justify-content:space-between;gap:12px}
 .vo-dl dt{color:#756065;flex-shrink:0}
 .vo-dl dd{margin:0;color:#2e191f;font-weight:600;text-align:right;overflow-wrap:anywhere}
 
@@ -488,11 +420,11 @@ textarea.vo-input{min-height:88px;resize:vertical}
   display:flex;
   flex-wrap:wrap;
   gap:10px;
-  margin-top:18px;
+  margin-top:16px;
 }
 .vo-btn-primary,.vo-btn-secondary{
-  min-height:46px;
-  padding:10px 18px;
+  min-height:44px;
+  padding:10px 16px;
   border-radius:10px;
   font-size:14px;
   font-weight:600;
@@ -506,62 +438,47 @@ textarea.vo-input{min-height:88px;resize:vertical}
 .vo-btn-primary{background:#4e1627;color:#fdf7ec;border:1px solid #4e1627}
 .vo-btn-secondary{background:#fff;color:#4e1627;border:1px solid #dac8b0}
 
-/* Calm footer contact on main form */
-.vo-footer-contact{
-  margin-top:28px;
+/* Portrait / Vertical screens (phones & tall narrow viewports) */
+@media(max-width:819px),(orientation:portrait) and (max-width:960px){
+  .vo-header-inner,.vo-container{width:calc(100% - 24px)}
+  .vo-header-inner{min-height:50px}
+  .vo-brand-text{font-size:17px}
+  .vo-store-link{padding:6px 11px;font-size:12px;min-height:34px}
+
+  .vo-title-bar{padding:16px 0 14px}
+  .vo-title-bar h1{font-size:26px}
+
+  .vo-workspace{
+    grid-template-columns:1fr;
+    gap:18px;
+    padding:16px 15px 18px;
+    border-radius:16px;
+  }
+  .vo-col-title{font-size:16px;margin-bottom:10px}
+  .vo-tier-grid{gap:8px}
+  .vo-tier-tile{
+    height:108px;
+    padding:10px 11px;
+    border-radius:11px;
+  }
+  .vo-tier-price{font-size:13.5px}
+  .vo-tier-name{font-size:11.5px}
+  .vo-tier-summary{font-size:10.5px}
+  .vo-tier-check{width:21px;height:21px;top:7px;right:7px}
+
+  .vo-form-col{
+    padding-left:0;
+    padding-top:16px;
+    border-left:0;
+    border-top:1px solid #e7ddd0;
+  }
+  .vo-field-row{grid-template-columns:1fr;gap:10px}
+  .vo-success-banner{padding:18px 18px}
+  .vo-success-body{padding:16px 18px 20px}
+  .vo-success-actions{display:grid;grid-template-columns:1fr}
 }
 
-@media(max-width:760px){
-  .vo-header-inner,.vo-container{width:calc(100% - 24px)}
-  .vo-header-inner{min-height:56px}
-  .vo-brand-text{font-size:17px}
-  .vo-store-link{padding:7px 11px;font-size:12px;min-height:34px}
-
-  .vo-hero{
-    margin-top:14px;
-    border-radius:16px;
-    min-height:285px;
-  }
-  .vo-hero-scrim{
-    background:linear-gradient(to top,#22070ff2 0%,#350d1bc7 58%,#2a091345 100%);
-  }
-  .vo-hero-content{
-    padding:24px 20px 24px;
-  }
-  .vo-hero h1{font-size:25px;margin-bottom:10px}
-  .vo-hero p{font-size:13.5px;line-height:1.65}
-
-  .vo-section{margin-top:26px}
-  .vo-section-head{margin-bottom:14px}
-  .vo-section-head h2{font-size:21px}
-  .vo-section-head p{font-size:13px}
-
-  .vo-tier-grid{grid-template-columns:1fr;gap:14px}
-  .vo-tier-media{aspect-ratio:16/10}
-  .vo-tier-body{padding:14px 15px 16px}
-  .vo-tier-body h3{font-size:17px}
-
-  .vo-custom-budget{
-    grid-template-columns:1fr;
-    padding:15px 16px;
-    gap:10px;
-  }
-
-  .vo-form-card{
-    margin-top:22px;
-    padding:20px 16px 22px;
-    border-radius:16px;
-  }
-  .vo-form-head{margin-bottom:16px;padding-bottom:12px}
-  .vo-form-head h2{font-size:21px}
-  .vo-field-row{grid-template-columns:1fr;gap:12px}
-  .vo-submit-row{display:grid;grid-template-columns:1fr;gap:10px}
-  .vo-submit-btn{width:100%}
-  .vo-privacy-note{text-align:center}
-
-  .vo-success-wrap{margin-top:16px}
-  .vo-success-banner{padding:22px 18px}
-  .vo-success-banner h1{font-size:22px}
-  .vo-success-body{padding:18px 18px 22px}
-  .vo-success-actions{display:grid;grid-template-columns:1fr}
+@media(max-width:360px){
+  .vo-tier-tile{height:98px;padding:9px}
+  .vo-tier-price{font-size:12.5px}
 }

@@ -24,9 +24,9 @@
 
   const defaultVoucherEventConfig = {
     brandName: 'Van Orchids',
-    eyebrow: 'Ưu đãi dành riêng từ Van Orchids',
-    headline: 'Chọn tầm chậu lan ưng ý, nhận mã ưu đãi cá nhân',
-    subtitle: 'Chia sẻ tầm ngân sách và phong cách chậu bạn đang hướng tới. Chuyên viên của chúng tôi sẽ gửi riêng mã ưu đãi phù hợp nhất qua Zalo hoặc điện thoại.',
+    eyebrow: '',
+    headline: 'Voucher dành cho bạn',
+    subtitle: '',
     heroImage: '/images/voucher/hero-orchid.jpg',
     tiers: [
       {
@@ -34,16 +34,16 @@
         title: 'Chậu tinh gọn để bàn',
         priceLabel: '1 – 1,8 triệu',
         amount: 1500000,
-        orchidSummary: 'Hồ điệp 3–5 cành tuyển chọn, chậu sứ dáng gọn thanh lịch cho bàn làm việc hoặc quà tặng tinh tế.',
+        orchidSummary: 'Hồ điệp 3–5 cành chậu gốm',
         img: '/images/voucher/tier-compact.jpg',
         active: true
       },
       {
         id: 'tier_family',
-        title: 'Chậu thanh lịch & khai trương',
+        title: 'Chậu tặng & khai trương',
         priceLabel: '1,8 – 5 triệu',
         amount: 3000000,
-        orchidSummary: 'Hồ điệp 7–12 cành phối màu hài hòa cùng cây lá phụ và chậu gốm nghệ thuật, nổi bật phòng khách và sảnh đón.',
+        orchidSummary: 'Hồ điệp 7–12 cành phối lá phụ',
         img: '/images/voucher/tier-family.jpg',
         active: true
       },
@@ -52,16 +52,16 @@
         title: 'Chậu nghệ thuật VIP',
         priceLabel: '5 – 15 triệu',
         amount: 10000000,
-        orchidSummary: 'Hồ điệp cao cấp 15–30 cành ghép lũa tự nhiên hoặc chậu lớn thiết kế riêng, sang trọng cho biệt thự và đối tác quan trọng.',
+        orchidSummary: 'Hồ điệp 15–30 cành ghép lũa',
         img: '/images/voucher/tier-vip.jpg',
         active: true
       },
       {
         id: 'tier_corporate',
-        title: 'Quà tặng doanh nghiệp & đặt số lượng',
+        title: 'Quà tặng doanh nghiệp',
         priceLabel: 'Từ 15 triệu trở lên',
         amount: 30000000,
-        orchidSummary: 'Bộ chậu quà tặng thiết kế đồng bộ theo nhận diện doanh nghiệp, sự kiện lớn hoặc đặt định kỳ theo đợt.',
+        orchidSummary: 'Thiết kế đồng bộ & đặt số lượng',
         img: '/images/voucher/tier-corporate.jpg',
         active: true
       }
@@ -92,9 +92,9 @@
 
     return {
       brandName: String(src.brandName || defaultVoucherEventConfig.brandName).trim() || defaultVoucherEventConfig.brandName,
-      eyebrow: String(src.eyebrow || defaultVoucherEventConfig.eyebrow).trim() || defaultVoucherEventConfig.eyebrow,
+      eyebrow: src.eyebrow !== undefined ? String(src.eyebrow || '').trim() : defaultVoucherEventConfig.eyebrow,
       headline: String(src.headline || defaultVoucherEventConfig.headline).trim() || defaultVoucherEventConfig.headline,
-      subtitle: String(src.subtitle || defaultVoucherEventConfig.subtitle).trim() || defaultVoucherEventConfig.subtitle,
+      subtitle: src.subtitle !== undefined ? String(src.subtitle || '').trim() : defaultVoucherEventConfig.subtitle,
       heroImage: src.heroImage !== undefined ? String(src.heroImage || '').trim() : defaultVoucherEventConfig.heroImage,
       tiers: tiers.length ? tiers : defaultVoucherEventConfig.tiers.map(t => ({ ...t }))
     };

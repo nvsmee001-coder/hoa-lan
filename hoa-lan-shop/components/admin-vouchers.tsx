@@ -919,27 +919,17 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
 
             <div className="field-grid">
               <label>
-                Tên thương hiệu hiển thị đầu trang
+                Tên thương hiệu hiển thị góc trái
                 <input required maxLength={80} value={eventDraft.brandName} onChange={e=>setEventDraft({...eventDraft,brandName:e.target.value})}/>
               </label>
               <label>
-                Dòng mở đầu phía trên tiêu đề
-                <input maxLength={120} value={eventDraft.eyebrow} onChange={e=>setEventDraft({...eventDraft,eyebrow:e.target.value})}/>
+                Dòng tiêu đề chính đầu trang
+                <input required maxLength={160} placeholder="Voucher dành cho bạn" value={eventDraft.headline} onChange={e=>setEventDraft({...eventDraft,headline:e.target.value})}/>
               </label>
             </div>
 
-            <label>
-              Tiêu đề chính
-              <input required maxLength={160} value={eventDraft.headline} onChange={e=>setEventDraft({...eventDraft,headline:e.target.value})}/>
-            </label>
-
-            <label>
-              Lời giới thiệu ngắn
-              <textarea rows={2} maxLength={500} value={eventDraft.subtitle} onChange={e=>setEventDraft({...eventDraft,subtitle:e.target.value})}/>
-            </label>
-
             <VoucherImagePicker
-              label="Ảnh bìa đầu trang"
+              label="Ảnh nền mờ phía sau toàn trang"
               value={eventDraft.heroImage}
               disabled={busy}
               onChange={url=>setEventDraft({...eventDraft,heroImage:url})}
