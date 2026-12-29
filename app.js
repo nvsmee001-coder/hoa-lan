@@ -278,7 +278,7 @@ function renderVoucherResults(){
       <div class="vl-info">
         <div class="vl-info-row"><span>Khách hàng</span><strong>${esc(v.customerName||'')}</strong></div>
         <div class="vl-info-row"><span>Số điện thoại</span>${tel?`<a href="tel:${esc(tel)}">${esc(v.customerPhone)}</a>`:`<strong>${esc(v.customerPhone||'—')}</strong>`}</div>
-        <div class="vl-info-row"><span>Nhóm</span><strong>${esc(groupLabels[v.customerGroup]||v.customerGroup||'')}${v.customerOrg?' · '+esc(v.customerOrg):''}</strong></div>
+        ${v.customerOrg?`<div class="vl-info-row"><span>Đơn vị / công ty</span><strong>${esc(v.customerOrg)}</strong></div>`:''}
         <div class="vl-info-row"><span>Hạn sử dụng</span><strong>${esc(fmtVoucherDate(v.expiresAt))}</strong></div>
         ${v.usedAt?`<div class="vl-info-row"><span>Đã sử dụng lúc</span><strong>${esc(fmtD(v.usedAt))}${v.usedOrderCode?' · '+esc(v.usedOrderCode):''}</strong></div>`:''}
       </div>
@@ -326,7 +326,7 @@ function editProduct(id){
     <div class="two"><label>Màu sắc<input class="f-in" id="editColor" value="${esc(p.color)}" maxlength="80"></label><label>Quy cách / kích thước<input class="f-in" id="editSize" value="${esc(p.size)}" maxlength="150" placeholder="VD: 2 cành, chậu 30 cm"></label></div><label>Mô tả / dấu hiệu nhận biết<textarea class="f-in" id="editDescription" rows="4" maxlength="2000">${esc(p.description)}</textarea></label><label class="chk"><input id="editActive" type="checkbox" ${p.active?'checked':''}> Hiện cho sale</label><div class="frow"><button class="btn pri">Lưu sản phẩm</button>${p.id?'<button type="button" class="btn" id="deleteProduct">Xóa sản phẩm</button>':''}</div><p class="form-msg" id="productMessage" role="status"></p></form>`;
   $('#editName').focus();
 }
-function applyCatalog(next){const {fresh,removed}=alignWith(next);catalog=next;q=fresh;$('#sec-tt').hidden=!!next.sharedDatabase;$('[data-go="tt"]').hidden=!!next.sharedDatabase;$('#shopTitle').textContent=next.settings.shopName;document.title=next.settings.shopName;renderQuote();renderProducts();renderModal();if(view==='quick')renderQuickTables();resources?.catalogChanged();return removed;}
+function applyCatalog(next){const {fresh,removed}=alignWith(next);catalog=next;q=fresh;$('#sec-tt').hidden=!!next.sharedDatabase;$('[data-go="tt"]').hidden=!!next.sharedDatabase;$('#shopTitle').textContent=next.settings.shopName;document.title=next.settings.shopName;const mark=$('.top .mark');if(mark){let logoUrl='';try{logoUrl=P.imageUrl(next.settings.shopLogo||'');if(logoUrl.startsWith('/')&&next.sharedDatabase)logoUrl=next.customerOrigin+logoUrl;}catch{}mark.innerHTML=logoUrl?`<img src="${esc(logoUrl)}" alt="${esc(next.settings.shopName)}" style="width:100%;height:100%;object-fit:contain;padding:4px">`:ICON.lan;}renderQuote();renderProducts();renderModal();if(view==='quick')renderQuickTables();resources?.catalogChanged();return removed;}
 function alignWith(next){const old=catalog;catalog=next;const result=alignDraft(q);catalog=old;return result;}
 async function persistCatalog(next){
   const saved=await api('/api/admin/catalog',{method:'PUT',body:JSON.stringify({...next,revision:catalog.revision})});applyCatalog(saved);adminDirty=false;

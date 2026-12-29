@@ -12,6 +12,7 @@ async function cleanup(){
   const references=await c.query<{id:string}>(`SELECT DISTINCT matched[1] AS id FROM (
    SELECT regexp_matches(data::text,'/api/catalog-media/([a-f0-9]{64})','g') AS matched FROM products WHERE NOT(data ? 'deletedAt')
    UNION ALL SELECT regexp_matches(data::text,'/api/catalog-media/([a-f0-9]{64})','g') FROM recipes WHERE NOT(data ? 'deletedAt')
+   UNION ALL SELECT regexp_matches(data::text,'/api/catalog-media/([a-f0-9]{64})','g') FROM settings
    UNION ALL SELECT regexp_matches(data::text,'/api/catalog-media/([a-f0-9]{64})','g') FROM internal_documents
    UNION ALL SELECT regexp_matches(data::text,'/api/catalog-media/([a-f0-9]{64})','g') FROM internal_quotes
    UNION ALL SELECT regexp_matches(snapshot::text||pricing_snapshot::text,'/api/catalog-media/([a-f0-9]{64})','g') FROM orders

@@ -3,7 +3,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowDown,ArrowUp,Check,CheckCircle2,Copy,ExternalLink,Gift,LoaderCircle,Plus,QrCode,RefreshCw,Save,Sparkles,Trash2,Upload,X} from 'lucide-react';
 import {api,money} from '@/lib/client';
-import {optimizePhoto} from '@/lib/client-photo';
+import {optimizePhoto,optimizeLogo} from '@/lib/client-photo';
 import {phonePattern} from '@/lib/contact-validation';
 import {
   voucherRegistrationStatuses,
@@ -37,6 +37,7 @@ type IssuedVoucher={
 type VoucherOverview={
   types:VoucherType[];
   eventConfig:VoucherEventConfig;
+  shopLogo?:string;
   registrations:Registration[];
   issued:IssuedVoucher[];
   counts:{types:number;activeTypes:number;pendingRegistrations:number;approvedRegistrations:number;totalRegistrations:number;unusedVouchers:number;usedVouchers:number;expiredVouchers:number;totalIssued:number};
@@ -68,7 +69,7 @@ function buildCustomerMessage(v:{code:string;customerName:string;voucherTypeName
   ].filter(Boolean).join('\n');
 }
 
-function VoucherImagePicker({label,value,onChange,disabled}:{label:string;value:string;onChange:(url:string)=>void;disabled?:boolean}){
+function VoucherImagePicker({label,value,onChange,disabled,isLogo=false}:{label:string;value:string;onChange:(url:string)=>void;disabled?:boolean;isLogo?:boolean}){
   const [uploading,setUploading]=useState(false);
   const [uploadError,setUploadError]=useState('');
   const inputRef=useRef<HTMLInputElement>(null);
@@ -78,9 +79,9 @@ function VoucherImagePicker({label,value,onChange,disabled}:{label:string;value:
     setUploading(true);
     setUploadError('');
     try{
-      const photo=await optimizePhoto(file,390000);
+      const photo=isLogo?await optimizeLogo(file,390000):await optimizePhoto(file,390000);
       const form=new FormData();
-      form.append('image',photo,'voucher-tier.jpg');
+      form.append('image',photo,isLogo?'logo.png':'voucher-tier.jpg');
       const res=await fetch('/api/catalog-media',{method:'POST',body:form});
       const json=await res.json();
       if(!res.ok)throw new Error(json.error||'Chưa tải được ảnh.');
@@ -95,8 +96,8 @@ function VoucherImagePicker({label,value,onChange,disabled}:{label:string;value:
 
   return (
     <div className="voucher-img-picker">
-      <div className="voucher-img-thumb">
-        {value?<img src={value} alt={label}/>:<span>Chưa có ảnh</span>}
+      <div className="voucher-img-thumb" style={isLogo?{background:'#f8faf5',padding:8}:undefined}>
+        {value?<img src={value} alt={label} style={isLogo?{objectFit:'contain'}:undefined}/>:<span>{isLogo?'Chưa có logo':'Chưa có ảnh'}</span>}
       </div>
       <div>
         <div className="voucher-img-actions">
@@ -125,6 +126,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
   const [subTab,setSubTab]=useState<SubTab>('registrations');
   const [data,setData]=useState<VoucherOverview|null>(null);
   const [eventDraft,setEventDraft]=useState<VoucherEventConfig|null>(null);
+  const [logoDraft,setLogoDraft]=useState<string>('');
   const [loading,setLoading]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -177,7 +179,10 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
       if((params?.iq??issuedSearch).trim())sp.set('issuedSearch',(params?.iq??issuedSearch).trim());
       const next=await api<VoucherOverview>('admin/vouchers?'+sp.toString());
       setData(next);
-      if(!eventDraft||params?.syncEvent)setEventDraft(JSON.parse(JSON.stringify(next.eventConfig)));
+      if(!eventDraft||params?.syncEvent){
+        setEventDraft(JSON.parse(JSON.stringify(next.eventConfig)));
+        setLogoDraft(next.shopLogo||'');
+      }
       onChangeCount?.(next.counts.pendingRegistrations);
       return next;
     }catch(err){
@@ -432,9 +437,9 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
     if(!eventDraft||busy)return;
     setBusy(true);setError('');setMessage('');
     try{
-      const saved=await api<VoucherEventConfig>('admin/vouchers/event-config','PUT',eventDraft);
+      const saved=await api<VoucherEventConfig>('admin/vouchers/event-config','PUT',{...eventDraft,shopLogo:logoDraft});
       setEventDraft(saved);
-      setMessage('Đã cập nhật trang /event/voucher và các cấp độ chậu lan.');
+      setMessage('Đã cập nhật trang /event/voucher, logo thương hiệu và các cấp độ chậu lan.');
       await load({syncEvent:true});
     }catch(err){
       setError((err as Error).message);
@@ -927,6 +932,14 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
                 <input required maxLength={160} placeholder="Voucher dành cho bạn" value={eventDraft.headline} onChange={e=>setEventDraft({...eventDraft,headline:e.target.value})}/>
               </label>
             </div>
+
+            <VoucherImagePicker
+              label="Logo thương hiệu dùng chung (cả trang đặt hoa & /event/voucher — nên dùng PNG nền trong suốt)"
+              value={logoDraft}
+              disabled={busy}
+              isLogo
+              onChange={url=>setLogoDraft(url)}
+            />
 
             <VoucherImagePicker
               label="Ảnh nền mờ phía sau toàn trang"

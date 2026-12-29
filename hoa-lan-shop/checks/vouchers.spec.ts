@@ -29,13 +29,14 @@ test('Trang /event/voucher ẩn bảng hạng voucher, cho admin soạn cấp đ
   assert.equal(pub.eventConfig.brandName,'Van Orchids');
   assert.equal(pub.eventConfig.tiers.length,4);
 
-  // Admin edits event page content & orchid showcase tiers
+  // Admin edits event page content, shared shopLogo & orchid showcase tiers
   const updatedConfig=await shop.saveVoucherEventConfig({
     brandName:'Van Orchids Atelier',
+    shopLogo:'/images/white.webp',
     eyebrow:'Lời mời đặc quyền',
     headline:'Chọn dáng lan mong muốn',
     subtitle:'Chuyên viên sẽ gửi mã ưu đãi riêng qua Zalo.',
-    heroImage:'/images/voucher/hero-orchid.jpg',
+    heroImage:'/images/white.webp',
     tiers:[
       {id:'t_1',title:'Chậu bàn trà 5 cành',priceLabel:'1,5 – 2,5 triệu',amount:2000000,orchidSummary:'Hồ điệp trắng 5 cành chậu gốm',img:'/images/voucher/tier-compact.jpg',active:true},
       {id:'t_2',title:'Chậu sảnh VIP 18 cành',priceLabel:'8 – 15 triệu',amount:10000000,orchidSummary:'Hồ điệp ghép lũa cao cấp',img:'/images/voucher/tier-vip.jpg',active:true},
@@ -45,6 +46,8 @@ test('Trang /event/voucher ẩn bảng hạng voucher, cho admin soạn cấp đ
   assert.equal(updatedConfig.tiers.length,3);
   const pubAfter=await shop.publicVoucherEvent();
   assert.equal(pubAfter.eventConfig.brandName,'Van Orchids Atelier');
+  assert.equal(pubAfter.shop.shopLogo,'/images/white.webp');
+  assert.equal((await shop.publicCatalog()).shop.shopLogo,'/images/white.webp');
   assert.equal(pubAfter.eventConfig.tiers.length,2); // only active tiers shown to customer
 
   // 2. Customer registers WITHOUT customerGroup (no self-classification required) + idempotency

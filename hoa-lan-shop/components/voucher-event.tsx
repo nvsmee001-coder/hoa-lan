@@ -9,7 +9,7 @@ import type {VoucherEventConfig,VoucherShowcaseTier} from '@/lib/shared/vouchers
 import './customer-journey.css';
 import './voucher-event.css';
 
-type EventShop={shopName:string;tagline:string;phone:string;zaloPhone?:string;contactHours?:string};
+type EventShop={shopName:string;shopLogo?:string;tagline:string;phone:string;zaloPhone?:string;contactHours?:string};
 
 function parseAmountInput(raw:string):number|null{
   const digits=raw.replace(/[^\d]/g,'');
@@ -51,6 +51,7 @@ export function VoucherEventClient({
   const [sending,setSending]=useState(false);
   const [error,setError]=useState('');
   const [bgFailed,setBgFailed]=useState(false);
+  const [logoFailed,setLogoFailed]=useState(false);
   const [submitted,setSubmitted]=useState<{code:string;name:string;phone:string;organization:string;email:string;desiredAmount:number|null;budgetLabel:string}|null>(null);
   const idemKey=useRef(requestId());
 
@@ -122,6 +123,7 @@ export function VoucherEventClient({
   const brandLabel=eventConfig.brandName||'Van Orchids';
   const pageTitle=eventConfig.headline||'Voucher dành cho bạn';
   const backdropSrc=eventConfig.heroImage||'/images/white.webp';
+  const logoSrc=!logoFailed&&shop.shopLogo?shop.shopLogo:'';
   const tierCount=eventConfig.tiers.length;
   const tierDensity=tierCount>=7?'many':tierCount>=5?'medium':'compact';
   const isOddGrid=tierCount>=3&&tierCount%2===1;
@@ -143,8 +145,13 @@ export function VoucherEventClient({
       <div className="vo-layer">
         <header className="vo-header">
           <div className="vo-header-inner">
-            <a className="vo-brand" href="/">
-              <Flower2 size={20} strokeWidth={1.6}/>
+            <span className="vo-header-spacer" aria-hidden="true"/>
+            <a className="vo-brand" href="/" aria-label={brandLabel}>
+              {logoSrc?(
+                <img className="vo-logo-img" src={logoSrc} alt={brandLabel} onError={()=>setLogoFailed(true)}/>
+              ):(
+                <Flower2 size={21} strokeWidth={1.55}/>
+              )}
               <span className="vo-brand-text">{brandLabel}</span>
             </a>
             <a className="vo-store-link" href="/">
@@ -157,6 +164,7 @@ export function VoucherEventClient({
         <main className="vo-container">
           <div className="vo-title-bar">
             <h1>{pageTitle}</h1>
+            <span className="vo-title-accent" aria-hidden="true"/>
           </div>
 
           {submitted?(
@@ -286,7 +294,7 @@ export function VoucherEventClient({
                         name="organization"
                         maxLength={200}
                         autoComplete="organization"
-                        placeholder="Bỏ trống nếu đặt cá nhân"
+                        placeholder="Nếu đặt cho công ty"
                         value={organization}
                         onChange={e=>setOrganization(e.target.value)}
                       />

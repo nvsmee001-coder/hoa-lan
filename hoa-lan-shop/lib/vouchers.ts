@@ -179,6 +179,7 @@ export async function publicVoucherEvent(typeId?: string) {
   return {
     shop: {
       shopName: s.shopName || 'Van Orchids',
+      shopLogo: s.shopLogo || '',
       tagline: s.tagline || '',
       phone: s.phone || '',
       zaloPhone: s.zaloPhone || '',
@@ -228,8 +229,9 @@ export async function saveVoucherEventConfig(input: Record<string, unknown>): Pr
     const row = (await c.query<{ data: Record<string, any> }>('SELECT data FROM settings WHERE id=1 FOR UPDATE')).rows[0];
     const oldSettings = row.data || {};
     const before = normalizeVoucherEventConfig(oldSettings.voucherEvent);
-    await c.query('UPDATE settings SET data=$1::jsonb WHERE id=1', [JSON.stringify({ ...oldSettings, voucherEvent: next })]);
-    for (const img of [next.heroImage, ...next.tiers.map(t => t.img)]) {
+    const nextLogo = input.shopLogo !== undefined ? safeVoucherImage(input.shopLogo) : (oldSettings.shopLogo || '');
+    await c.query('UPDATE settings SET data=$1::jsonb WHERE id=1', [JSON.stringify({ ...oldSettings, shopLogo: nextLogo, voucherEvent: next })]);
+    for (const img of [nextLogo, next.heroImage, ...next.tiers.map(t => t.img)]) {
       if (img) await referenceCatalogImage(c, img);
     }
     await recordAudit(c, {
@@ -298,6 +300,7 @@ export async function adminVoucherOverview(query: Record<string, string> = {}) {
     db.query<{ data: Record<string, any> }>('SELECT data FROM settings WHERE id=1')
   ]);
   const eventConfig = normalizeVoucherEventConfig(sRow.rows[0]?.data?.voucherEvent);
+  const shopLogo = (sRow.rows[0]?.data?.shopLogo || '') as string;
   const issued = issuedRows.rows.map(serializeIssued);
   const issuedMap = new Map(issued.map(v => [v.id, v]));
   const registrations = regRows.rows.map(r => serializeRegistration(r, types, issuedMap));
@@ -335,6 +338,7 @@ export async function adminVoucherOverview(query: Record<string, string> = {}) {
   return {
     types,
     eventConfig,
+    shopLogo,
     registrations: filteredRegistrations,
     issued: filteredIssued,
     counts

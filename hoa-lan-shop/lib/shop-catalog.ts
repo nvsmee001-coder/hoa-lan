@@ -54,7 +54,7 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
  const v=input.value;if(!v||typeof v!=='object'||Array.isArray(v))fail('Dữ liệu biên tập không hợp lệ.');const kind=input.kind;
  if(kind==='settings'){
   if(!['canh','goi'].includes(v.defaultLaborMode))fail('Cách tính công không hợp lệ.');
-  const next:Settings={...d.settings,shopName:clean(v.shopName,'Tên cửa hàng',100),tagline:clean(v.tagline??'','Lời giới thiệu',200,false),phone:clean(v.phone??'','Điện thoại',30,false),markup:decimal(v.markup,'Tỷ lệ cộng',1000),laborPerBranch:amount(v.laborPerBranch,'Công hoàn thiện mỗi cành'),laborPackage:amount(v.laborPackage,'Công trọn gói'),defaultLaborMode:v.defaultLaborMode,laborConfirmed:v.laborConfirmed===true,round:amount(v.round,'Bước làm tròn',1e7),quoteMinutes:amount(v.quoteMinutes,'Thời hạn giá',1440),revision:d.settings.revision+1,sharedUpdatedAt:Date.now()};
+  const next:Settings={...d.settings,shopName:clean(v.shopName,'Tên cửa hàng',100),shopLogo:v.shopLogo!==undefined?(typeof v.shopLogo==='string'&&/^\/images\/[a-zA-Z0-9._/-]+$/.test(v.shopLogo.trim())&&!v.shopLogo.includes('..')?v.shopLogo.trim():imageUrl(v.shopLogo)):(d.settings.shopLogo||''),tagline:clean(v.tagline??'','Lời giới thiệu',200,false),phone:clean(v.phone??'','Điện thoại',30,false),markup:decimal(v.markup,'Tỷ lệ cộng',1000),laborPerBranch:amount(v.laborPerBranch,'Công hoàn thiện mỗi cành'),laborPackage:amount(v.laborPackage,'Công trọn gói'),defaultLaborMode:v.defaultLaborMode,laborConfirmed:v.laborConfirmed===true,round:amount(v.round,'Bước làm tròn',1e7),quoteMinutes:amount(v.quoteMinutes,'Thời hạn giá',1440),revision:d.settings.revision+1,sharedUpdatedAt:Date.now()};
  if(!next.quoteMinutes)fail('Thời hạn giá phải lớn hơn 0.');
  next.laborConfirmed=true;
  if(v.selectionGuides!==undefined){if(!v.selectionGuides||typeof v.selectionGuides!=='object'||Array.isArray(v.selectionGuides)||Object.keys(v.selectionGuides).some(g=>!customerGroups.some(group=>group===g)))fail('Hướng dẫn chọn nhóm không hợp lệ.');next.selectionGuides=Object.fromEntries(customerGroups.map(g=>[g,clean(v.selectionGuides[g]??'','Hướng dẫn '+g,1000,false)]));}
@@ -79,6 +79,7 @@ export async function saveCatalog(input:Record<string,any>){return (await databa
   for(const key of potTierOrder)tiers[key]=pair(q.potTiers?.[key]?.min,q.potTiers?.[key]?.max,'Khung chậu '+key);
   next.quickEstimate={enabled:q.enabled===true,flowerMinPrice:flower.min,flowerMaxPrice:flower.max,potTiers:tiers as Settings['quickEstimate'] extends infer T?T extends {potTiers:infer P}?P:never:never,woodMinPrice:wood.min,woodMaxPrice:wood.max,decorComboMinPrice:decor.min,decorComboMaxPrice:decor.max,note:clean(q.note??'','Ghi chú bảng ước tính',1000,false)};
  }
+ if(next.shopLogo)await referenceCatalogImage(c,next.shopLogo);
  await c.query('UPDATE settings SET data=$1::jsonb WHERE id=1',[JSON.stringify(next)]);
  }else if(kind==='product'){
   const id=clean(v.id,'Mã sản phẩm',80);if(!/^[\w-]+$/.test(id)||!groups.includes(v.f))fail('Sản phẩm không hợp lệ.');
