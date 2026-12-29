@@ -46,11 +46,12 @@ export function VoucherEventClient({
   const [name,setName]=useState('');
   const [phone,setPhone]=useState('');
   const [organization,setOrganization]=useState('');
+  const [email,setEmail]=useState('');
   const [note,setNote]=useState('');
   const [sending,setSending]=useState(false);
   const [error,setError]=useState('');
   const [bgFailed,setBgFailed]=useState(false);
-  const [submitted,setSubmitted]=useState<{code:string;name:string;phone:string;organization:string;desiredAmount:number|null;budgetLabel:string}|null>(null);
+  const [submitted,setSubmitted]=useState<{code:string;name:string;phone:string;organization:string;email:string;desiredAmount:number|null;budgetLabel:string}|null>(null);
   const idemKey=useRef(requestId());
 
   const selectedTier:VoucherShowcaseTier|null=eventConfig.tiers.find(t=>t.id===selectedTierId)||null;
@@ -83,6 +84,7 @@ export function VoucherEventClient({
         name:name.trim(),
         phone:phone.trim(),
         organization:organization.trim(),
+        email:email.trim(),
         desiredAmount:effectiveAmount,
         budgetLabel:effectiveLabel,
         note:note.trim(),
@@ -94,6 +96,7 @@ export function VoucherEventClient({
         name:name.trim(),
         phone:phone.trim(),
         organization:organization.trim(),
+        email:email.trim(),
         desiredAmount:effectiveAmount,
         budgetLabel:effectiveLabel
       });
@@ -111,6 +114,7 @@ export function VoucherEventClient({
     setName('');
     setPhone('');
     setOrganization('');
+    setEmail('');
     setNote('');
     setError('');
   }
@@ -118,6 +122,9 @@ export function VoucherEventClient({
   const brandLabel=eventConfig.brandName||'Van Orchids';
   const pageTitle=eventConfig.headline||'Voucher dành cho bạn';
   const backdropSrc=eventConfig.heroImage||'/images/white.webp';
+  const tierCount=eventConfig.tiers.length;
+  const tierDensity=tierCount>=7?'many':tierCount>=5?'medium':'compact';
+  const isOddGrid=tierCount>=3&&tierCount%2===1;
 
   return (
     <div className="vo-page">
@@ -172,6 +179,7 @@ export function VoucherEventClient({
                 <div><dt>Người liên hệ</dt><dd>{submitted.name}</dd></div>
                 <div><dt>Số điện thoại / Zalo</dt><dd>{submitted.phone}</dd></div>
                 {submitted.organization&&<div><dt>Đơn vị / công ty</dt><dd>{submitted.organization}</dd></div>}
+                {submitted.email&&<div><dt>Email</dt><dd>{submitted.email}</dd></div>}
                 <div><dt>Mốc nhu cầu</dt><dd>{submitted.budgetLabel||(submitted.desiredAmount!=null?money(submitted.desiredAmount):'—')}</dd></div>
               </dl>
               <ContactActions shop={shop} code={submitted.code} compact/>
@@ -183,8 +191,11 @@ export function VoucherEventClient({
           ):(
             <form className="vo-workspace" onSubmit={onSubmit}>
               <section aria-labelledby="vo-budget-heading">
-                <h2 className="vo-col-title" id="vo-budget-heading">Chọn tầm ngân sách dự kiến</h2>
-                <div className="vo-tier-grid" role="radiogroup" aria-label="Mốc ngân sách dự kiến">
+                <div className="vo-budget-head">
+                  <h2 className="vo-col-title" id="vo-budget-heading">Chọn tầm ngân sách dự kiến</h2>
+                  {tierCount>=7&&<span className="vo-scroll-hint">Vuốt hoặc cuộn để xem thêm</span>}
+                </div>
+                <div className={'vo-tier-grid density-'+tierDensity+(isOddGrid?' odd-last':'')} role="radiogroup" aria-label="Mốc ngân sách dự kiến">
                   {eventConfig.tiers.map(tier=>{
                     const isSelected=selectedTierId===tier.id&&customAmount==null;
                     return (
@@ -260,25 +271,40 @@ export function VoucherEventClient({
                         maxLength={30}
                         autoComplete="tel"
                         pattern={phonePattern}
-                        placeholder="Số Zalo / điện thoại liên hệ"
+                        placeholder="Số Zalo hoặc SĐT"
                         value={phone}
                         onChange={e=>setPhone(e.target.value)}
                       />
                     </label>
                   </div>
 
-                  <label>
-                    <span>Đơn vị / công ty <span className="vo-opt">(tùy chọn)</span></span>
-                    <input
-                      className="vo-input"
-                      name="organization"
-                      maxLength={200}
-                      autoComplete="organization"
-                      placeholder="Bỏ trống nếu đặt cá nhân"
-                      value={organization}
-                      onChange={e=>setOrganization(e.target.value)}
-                    />
-                  </label>
+                  <div className="vo-field-row">
+                    <label>
+                      <span>Đơn vị / công ty <span className="vo-opt">(tùy chọn)</span></span>
+                      <input
+                        className="vo-input"
+                        name="organization"
+                        maxLength={200}
+                        autoComplete="organization"
+                        placeholder="Bỏ trống nếu đặt cá nhân"
+                        value={organization}
+                        onChange={e=>setOrganization(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      <span>Email <span className="vo-opt">(tùy chọn)</span></span>
+                      <input
+                        className="vo-input"
+                        name="email"
+                        type="email"
+                        maxLength={254}
+                        autoComplete="email"
+                        placeholder="ten@congty.vn"
+                        value={email}
+                        onChange={e=>setEmail(e.target.value)}
+                      />
+                    </label>
+                  </div>
 
                   <label>
                     <span>Ghi chú dịp tặng / yêu cầu <span className="vo-opt">(tùy chọn)</span></span>

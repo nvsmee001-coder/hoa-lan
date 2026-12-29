@@ -136,11 +136,44 @@
   line-height:1.3;
 }
 
-/* Compact visual budget tiles — orchid photo backdrop inside each option to illustrate the tier */
+.vo-budget-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-bottom:14px;
+}
+.vo-budget-head .vo-col-title{margin:0}
+.vo-scroll-hint{
+  font-size:12px;
+  color:#4f6956;
+  font-weight:500;
+}
+
+/* Compact visual budget tiles — adapts cleanly from 1 up to 12 options without breaking layout */
 .vo-tier-grid{
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:12px;
+}
+.vo-tier-grid.odd-last>.vo-tier-tile:last-child{
+  grid-column:1/-1;
+}
+.vo-tier-grid.density-medium .vo-tier-tile{
+  height:104px;
+  padding:10px 12px;
+}
+.vo-tier-grid.density-many{
+  max-height:348px;
+  overflow-y:auto;
+  padding:3px 4px 4px 3px;
+  margin:-3px -4px -4px -3px;
+  scrollbar-width:thin;
+}
+.vo-tier-grid.density-many .vo-tier-tile{
+  height:102px;
+  padding:10px 12px;
 }
 .vo-tier-tile{
   position:relative;
@@ -420,12 +453,33 @@ textarea.vo-input{min-height:70px;resize:vertical}
     gap:22px;
   }
   .vo-col-title{font-size:17px;margin-bottom:10px}
+  .vo-budget-head{margin-bottom:10px}
   .vo-tier-grid{gap:9px}
   .vo-tier-tile{
     height:106px;
     padding:10px 11px;
     border-radius:11px;
   }
+  .vo-tier-grid.density-medium .vo-tier-tile{height:94px}
+  .vo-tier-grid.density-many{
+    display:flex;
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    overflow-y:visible;
+    max-height:none;
+    padding:3px 2px 6px;
+    margin:0;
+    scroll-snap-type:x proximity;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+  }
+  .vo-tier-grid.density-many::-webkit-scrollbar{display:none}
+  .vo-tier-grid.density-many>.vo-tier-tile{
+    flex:0 0 176px;
+    height:108px;
+    scroll-snap-align:start;
+  }
+  .vo-tier-grid.density-many.odd-last>.vo-tier-tile:last-child{grid-column:auto}
   .vo-tier-price{font-size:13.5px}
   .vo-tier-name{font-size:11.5px}
   .vo-tier-summary{font-size:10.5px}
