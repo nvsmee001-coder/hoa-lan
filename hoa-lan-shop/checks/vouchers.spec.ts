@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {database,closeDatabase} from '../lib/db';
 import * as shop from '../lib/shop';
-import {suggestVoucherTypes,effectiveVoucherStatus,findNearestBudgetTier,normalizeVoucherEventConfig} from '../lib/shared/vouchers.cjs';
+import {suggestVoucherTypes,effectiveVoucherStatus,findNearestBudgetTier,normalizeVoucherEventConfig,formatBenefitSummary,calculateVoucherDiscount} from '../lib/shared/vouchers.cjs';
 
 const require=createRequire(import.meta.url);
 const PostgresStore=require('../../postgres-store.js');
@@ -290,4 +290,120 @@ test('Trang /event/voucher ẩn bảng hạng voucher, cho admin soạn cấp đ
   assert.equal(findNearestBudgetTier(pub.eventConfig.tiers,4500000)?.tier.id,'tier_family');
   assert.equal(findNearestBudgetTier(pub.eventConfig.tiers,4500000)?.exact,true);
   assert.equal(findNearestBudgetTier(pub.eventConfig.tiers,25000000)?.tier.id,'tier_corporate');
+
+  // 6. Percent & Combo voucher types + programName + Sale calculator verification
+  const pctType=await shop.saveVoucherType({
+    id:'vc_pct_10',
+    name:'Voucher Khai trương 10%',
+    programName:'Khai trương Tháng 12',
+    codePrefix:'KT',
+    customerGroups:['individual','organization','partner'],
+    discountKind:'percent',
+    benefitLabel:'Giảm',
+    percentMin:10,
+    percentMax:10,
+    maxDiscountAmount:500000,
+    minOrderAmount:1000000,
+    maxOrderAmount:20000000,
+    validDays:30,
+    description:'Áp dụng 1 lần/đơn, không cộng dồn khuyến mãi khác.',
+    active:true,
+    sortOrder:7
+  });
+  assert.equal(pctType.discountKind,'percent');
+  assert.equal(formatBenefitSummary(pctType),'Giảm 10% (tối đa 500.000 đ)');
+
+  const comboType=await shop.saveVoucherType({
+    id:'vc_combo_gift',
+    name:'Voucher Tặng Combo Phụ Kiện',
+    programName:'Tri ân Khách Quen',
+    codePrefix:'CB',
+    customerGroups:['individual','organization','partner'],
+    discountKind:'combo',
+    benefitLabel:'Ưu đãi combo',
+    comboBenefit:'Miễn phí giao nội thành & tặng combo lá phụ trang trí',
+    discountMin:0,
+    discountMax:0,
+    minOrderAmount:1500000,
+    maxOrderAmount:null,
+    validDays:30,
+    description:'Áp dụng cho chậu từ 1,5 triệu trở lên.',
+    active:true,
+    sortOrder:8
+  });
+  assert.equal(comboType.discountKind,'combo');
+  assert.equal(formatBenefitSummary(comboType),'Miễn phí giao nội thành & tặng combo lá phụ trang trí');
+
+  await assert.rejects(()=>shop.saveVoucherType({
+    id:'vc_bad_pct',name:'Sai %',codePrefix:'BP',customerGroups:['individual'],discountKind:'percent',percentMin:0,percentMax:0
+  }),/lớn hơn 0%/);
+
+  const issuedPct=await shop.issueVoucher({
+    voucherTypeId:'vc_pct_10',
+    customerName:'Hoàng Gia Khánh',
+    customerPhone:'0977111222',
+    customCode:'VO-KT-TEST10'
+  });
+  const issuedCombo=await shop.issueVoucher({
+    voucherTypeId:'vc_combo_gift',
+    customerName:'Ngô Lan Anh',
+    customerPhone:'0966333444',
+    customCode:'VO-CB-GIFT01'
+  });
+
+  // Lookup exposes programName, discountKind, percent/cap, comboBenefit & description for Sale
+  const pctLookup=await store.lookupVouchers({q:'VO-KT-TEST10'});
+  assert.equal(pctLookup.items.length,1);
+  assert.equal(pctLookup.items[0].programName,'Khai trương Tháng 12');
+  assert.equal(pctLookup.items[0].discountKind,'percent');
+  assert.equal(pctLookup.items[0].maxDiscountAmount,500000);
+  assert.match(pctLookup.items[0].description,/không cộng dồn/);
+
+  // Discount calculation: percent with cap, below minimum, unassigned, used, and combo gift-only
+  const calcUnder=calculateVoucherDiscount(pctLookup.items[0],800000);
+  assert.equal(calcUnder.eligible,false);
+  assert.match(calcUnder.reason,/còn thiếu 200\.000 đ/);
+
+  const calcCapped=calculateVoucherDiscount(pctLookup.items[0],8000000);
+  assert.equal(calcCapped.eligible,true);
+  assert.equal(calcCapped.discountMin,500000);
+  assert.equal(calcCapped.finalMin,7500000);
+
+  const calcUnassigned=calculateVoucherDiscount({...pctLookup.items[0],customerName:'',customerPhone:''},3000000);
+  assert.equal(calcUnassigned.eligible,false);
+  assert.match(calcUnassigned.reason,/chưa được gán/);
+
+  const comboLookup=await store.lookupVouchers({q:'VO-CB-GIFT01'});
+  const calcCombo=calculateVoucherDiscount(comboLookup.items[0],2500000);
+  assert.equal(calcCombo.eligible,true);
+  assert.equal(calcCombo.isGiftOnly,true);
+  assert.equal(calcCombo.discountMin,0);
+  assert.equal(calcCombo.finalMin,2500000);
+
+  // Sale saves a quote with an assigned voucher (server verifies & attaches voucher breakdown)
+  const cat=await store.read('catalog.json');
+  const flower=cat.products.find((p:any)=>p.f==='lan'&&p.active);
+  assert.ok(flower);
+  const quotePayload={
+    revision:cat.revision,
+    customer:'Hoàng Gia Khánh',
+    name:'Chậu khai trương có voucher',
+    note:'',
+    markup:cat.settings.markup,
+    round:cat.settings.round,
+    cong:{mode:'canh',qty:10,price:cat.settings.laborPerPlant,auto:true},
+    lines:{lan:[{lid:flower.id,qty:10}],chau:[],tt:[],go:[],decor:[],base:[]},
+    voucherCode:'VO-KT-TEST10'
+  };
+  const savedQuote=await store.createQuote(quotePayload);
+  assert.equal(savedQuote.voucher.code,'VO-KT-TEST10');
+  assert.equal(savedQuote.voucher.customerName,'Hoàng Gia Khánh');
+  assert.equal(savedQuote.voucher.programName,'Khai trương Tháng 12');
+  assert.ok(savedQuote.voucher.discountMin>0);
+  assert.equal(savedQuote.voucher.finalSellMin,Math.max(0,(savedQuote.sellMin??savedQuote.sell)-savedQuote.voucher.discountMax));
+
+  // Used or expired vouchers cannot be applied when saving a quote
+  await assert.rejects(()=>store.createQuote({...quotePayload,voucherCode:issuedDirect.code}),/đã được sử dụng/);
+  await assert.rejects(()=>store.createQuote({...quotePayload,voucherCode:issuedSmall.code}),/hết hiệu lực/);
+  await assert.rejects(()=>store.createQuote({...quotePayload,voucherCode:'VO-NO-EXIST'}),/Không tìm thấy/);
 });

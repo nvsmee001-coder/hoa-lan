@@ -10,6 +10,7 @@ const PT=window.LanPricingTables;
 const V=window.LanVouchers;
 const quickState={wMode:'preorder',wRegular:20,wYellow:0,pBranches:7,pTier:'medium',pWood:false,pDecor:false};
 const voucherState={q:'',status:'all',loading:false,loaded:false,queryRequired:true,truncated:false,total:0,error:'',items:[],counts:{all:0,unused:0,used:0,expired:0},timer:null};
+const calcVoucher={selected:null,chosenDiscount:'',chosenPercent:'',query:'',loading:false,error:'',results:[],searched:false};
 const fmtD=t=>new Date(t).toLocaleString('vi-VN');
 const clone=o=>JSON.parse(JSON.stringify(o));
 const SV='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -91,17 +92,145 @@ function syncLabor(){
   const actual=totals(),goi=actual.laborMode==='goi';$$('input[name=cm]').forEach(el=>el.checked=el.value===actual.laborMode);
   $('#cqWrap').hidden=goi;$('#cQty').value=fmtQ(totals().lanQty);$('#cPrice').value=fmtM(actual.laborUnitPrice??q.cong.price);$('#cpL').textContent=goi?'Công trọn gói':'Đơn giá công / cành';
 }
+function getCalcVoucherResult(c){
+  if(!calcVoucher.selected||!V||!V.calculateVoucherDiscount)return null;
+  const orderRange={min:c.sellMin??c.sell,max:c.sellMax??c.sell};
+  return V.calculateVoucherDiscount(calcVoucher.selected,orderRange,{
+    chosenDiscount:calcVoucher.chosenDiscount!==''?Number(calcVoucher.chosenDiscount):null,
+    chosenPercent:calcVoucher.chosenPercent!==''?Number(calcVoucher.chosenPercent):null
+  });
+}
+function renderVoucherApplyBox(){
+  const box=$('#voucherApplyBox');if(!box)return;
+  const v=calcVoucher.selected;
+  if(v){
+    const kind=v.discountKind||'fixed';
+    const hasPctRange=kind==='percent'&&Number(v.percentMax||0)>Number(v.percentMin||0);
+    const hasCashRange=kind!=='percent'&&Number(v.discountMax||0)>Number(v.discountMin||0);
+    const kindLabel=v.discountKindLabel||(V?.voucherDiscountKinds?.[kind])||'';
+    box.innerHTML=`<div class="vapply-head"><strong>Voucher áp dụng (đã gán khách)</strong><button type="button" class="btn" id="clearCalcVoucher" style="min-height:32px;padding:0 10px;font-size:12px">Gỡ mã</button></div>
+      <div class="vapply-active">
+        <div class="vapply-code-line"><b>${esc(v.code)}</b><span class="sm">${esc(v.voucherTypeName||'')}${v.programName?' · '+esc(v.programName):''}</span></div>
+        <div>Khách được gán: <strong>${esc(v.customerName||'')}</strong> · ${esc(v.customerPhone||'')}${v.customerOrg?' · '+esc(v.customerOrg):''}</div>
+        <div>${kindLabel?esc(kindLabel)+' · ':''}<strong>${esc(v.benefitSummary||'')}</strong></div>
+        <div class="sm">${esc(v.orderRangeText||'')}${v.description?' · '+esc(v.description):''}</div>
+        <div class="vapply-live" id="vapplyLive"></div>
+        ${hasPctRange?`<div class="vapply-custom"><label style="margin:0;display:flex;align-items:center;gap:6px;flex:1"><span>Chốt % giảm (${v.percentMin}–${v.percentMax}%):</span><input class="f-in num" id="vapplyCustomPct" type="number" min="0" max="100" step="0.5" placeholder="Mặc định" value="${esc(calcVoucher.chosenPercent)}"></label></div>`:''}
+        ${hasCashRange?`<div class="vapply-custom"><label style="margin:0;display:flex;align-items:center;gap:6px;flex:1"><span>Chốt tiền giảm (đ):</span><input class="f-in num" id="vapplyCustomCash" type="number" min="0" step="10000" placeholder="Mặc định" value="${esc(calcVoucher.chosenDiscount)}"></label></div>`:''}
+        <div class="vapply-note">Lưu báo giá sẽ lưu kèm mã voucher này. Nhớ báo quản trị đánh dấu mã đã sử dụng sau khi chốt đơn.</div>
+      </div>`;
+    return;
+  }
+  const statusLabels=(V&&V.voucherIssuedStatuses)||{unused:'Chưa sử dụng',used:'Đã sử dụng',expired:'Hết hiệu lực'};
+  let matchesHtml='';
+  if(calcVoucher.loading){
+    matchesHtml='<p class="sm">Đang tìm voucher đã cấp cho khách…</p>';
+  }else if(calcVoucher.error){
+    matchesHtml=`<p class="sm error" role="alert">${esc(calcVoucher.error)}</p>`;
+  }else if(calcVoucher.searched){
+    matchesHtml=calcVoucher.results.length
+      ? `<div class="vapply-matches">${calcVoucher.results.map((item,idx)=>{
+          const canApply=item.effectiveStatus==='unused'&&item.customerName&&item.customerPhone;
+          return `<div class="vapply-item">
+            <div>
+              <b>${esc(item.code)}</b>
+              <small>${esc(item.customerName||'')} · ${esc(item.customerPhone||'')}</small>
+              <small>${esc(item.benefitSummary||'')}</small>
+            </div>
+            ${canApply?`<button type="button" class="btn pri" data-pick-calc-voucher="${idx}">Áp dụng</button>`:`<span class="sm">${esc(statusLabels[item.effectiveStatus]||item.effectiveStatus)}</span>`}
+          </div>`;
+        }).join('')}</div>`
+      : '<p class="sm">Không tìm thấy mã voucher đã cấp khớp từ khóa.</p>';
+  }
+  box.innerHTML=`<div class="vapply-head"><strong>Áp dụng voucher đã gán khách</strong></div>
+    <div class="vapply-row">
+      <input class="f-in" id="calcVoucherQuery" type="search" placeholder="Nhập mã VO-..., SĐT hoặc tên khách" value="${esc(calcVoucher.query)}" aria-label="Tìm mã voucher áp dụng vào báo giá">
+      <button type="button" class="btn" id="calcVoucherSearchBtn">Tìm mã</button>
+    </div>
+    ${matchesHtml}`;
+}
+function updateVoucherApplyStatus(c,vCalc){
+  const live=$('#vapplyLive');if(!live||!calcVoucher.selected||!vCalc)return;
+  if(!vCalc.eligible){
+    live.classList.add('bad');
+    live.textContent=vCalc.reason;
+    return;
+  }
+  live.classList.remove('bad');
+  if(vCalc.isGiftOnly){
+    live.textContent='Đủ điều kiện áp dụng ưu đãi combo / quà tặng kèm đơn.';
+  }else{
+    live.textContent=`Được giảm: ${fmtRange(vCalc.discountMin,vCalc.discountMax)} → Còn thanh toán: ${fmtRange(vCalc.finalMin,vCalc.finalMax)}`;
+  }
+}
+function attachVoucherToCalc(v,{jumpToCalc=false}={}){
+  if(!v||!v.customerName||!v.customerPhone){toast('Chỉ áp dụng được voucher đã được gán thông tin người mua.');return;}
+  if(v.effectiveStatus!=='unused'){toast('Mã voucher này không còn hiệu lực hoặc đã sử dụng.');return;}
+  calcVoucher.selected=v;
+  calcVoucher.chosenDiscount='';
+  calcVoucher.chosenPercent='';
+  calcVoucher.results=[];
+  calcVoucher.searched=false;
+  calcVoucher.error='';
+  if(q&&!q.customer.trim()&&v.customerName){q.customer=v.customerName;if($('#cus'))$('#cus').value=q.customer;}
+  renderVoucherApplyBox();
+  update();
+  if(jumpToCalc){switchView('calc');$('#slip')?.scrollIntoView({behavior:'smooth',block:'nearest'});}
+  toast(`Đã áp dụng voucher ${v.code} của khách ${v.customerName}.`);
+}
+function clearCalcVoucher(){
+  calcVoucher.selected=null;calcVoucher.chosenDiscount='';calcVoucher.chosenPercent='';calcVoucher.results=[];calcVoucher.searched=false;calcVoucher.error='';
+  renderVoucherApplyBox();update();
+}
+async function searchCalcVouchers(){
+  const qText=($('#calcVoucherQuery')?.value??calcVoucher.query).trim();
+  calcVoucher.query=qText;
+  if(!V?.hasValidLookupQuery(qText)){
+    calcVoucher.error='Nhập ít nhất 3 ký tự mã voucher, tên khách hoặc 3 chữ số điện thoại.';
+    calcVoucher.results=[];calcVoucher.searched=false;renderVoucherApplyBox();return;
+  }
+  calcVoucher.loading=true;calcVoucher.error='';renderVoucherApplyBox();
+  try{
+    const data=await api('/api/vouchers/lookup?q='+encodeURIComponent(qText));
+    calcVoucher.results=Array.isArray(data.items)?data.items:[];
+    calcVoucher.searched=true;
+  }catch(e){calcVoucher.error=e.message;calcVoucher.results=[];}
+  finally{calcVoucher.loading=false;renderVoucherApplyBox();}
+}
 function update(){
   if(!q)return;const c=totals();
   if(catalog.sharedDatabase)renderLines('base');
   for(const f of F){$('#sub-'+f.k).textContent=fmtM(c.sub[f.k])+' đ';$('#nv-'+f.k).textContent=fmtM(c.sub[f.k])+' đ';}
   $('#cQty').value=fmtQ(c.lanQty);
-  const sellText=c.isRange?`${fmtM(c.sellMin)} – ${fmtM(c.sellMax)} <small>đ</small>`:`${fmtM(c.sell)} <small>đ</small>`;
-  const mSellText=(c.isRange?`${fmtM(c.sellMin)} – ${fmtM(c.sellMax)} đ`:`${fmtM(c.sell)} đ`)+(c.hasQuoteOnly?' + báo giá':'');
-  $('#sell').innerHTML=sellText+(c.hasQuoteOnly?' <small>+ báo giá riêng</small>':'');$('#sell').classList.toggle('is-range',!!(c.isRange||c.hasQuoteOnly));$('#mSell').textContent=mSellText;
+  const vCalc=getCalcVoucherResult(c);
+  updateVoucherApplyStatus(c,vCalc);
+  const voucherApplied=!!(vCalc&&vCalc.eligible&&!c.pricingError);
+  const hasCashDiscount=voucherApplied&&!vCalc.isGiftOnly&&(vCalc.discountMin>0||vCalc.discountMax>0);
+  const dispMin=hasCashDiscount?vCalc.finalMin:(c.sellMin??c.sell);
+  const dispMax=hasCashDiscount?vCalc.finalMax:(c.sellMax??c.sell);
+  const dispRange=dispMin!==dispMax;
+  const sellText=dispRange?`${fmtM(dispMin)} – ${fmtM(dispMax)} <small>đ</small>`:`${fmtM(dispMin)} <small>đ</small>`;
+  const mSellText=(dispRange?`${fmtM(dispMin)} – ${fmtM(dispMax)} đ`:`${fmtM(dispMin)} đ`)+(c.hasQuoteOnly?' + báo giá':'');
+  if($('#sellLbl'))$('#sellLbl').textContent=hasCashDiscount?'Giá bán sau voucher':'Giá bán';
+  const vNote=$('#sellVoucherNote');
+  if(vNote){
+    if(hasCashDiscount){
+      vNote.hidden=false;
+      vNote.textContent=`Trước voucher: ${fmtRange(vCalc.orderMin,vCalc.orderMax)} · Giảm ${calcVoucher.selected.code}: −${fmtRange(vCalc.discountMin,vCalc.discountMax)}`;
+    }else if(voucherApplied&&vCalc.isGiftOnly){
+      vNote.hidden=false;
+      vNote.textContent=`Voucher ${calcVoucher.selected.code} · ${calcVoucher.selected.comboBenefit||calcVoucher.selected.benefitSummary}`;
+    }else{
+      vNote.hidden=true;vNote.textContent='';
+    }
+  }
+  $('#sell').innerHTML=sellText+(c.hasQuoteOnly?' <small>+ báo giá riêng</small>':'');$('#sell').classList.toggle('is-range',!!(dispRange||c.hasQuoteOnly));$('#mSell').textContent=mSellText;
   $('#cost').textContent=c.costKnown===false?'Chưa đủ giá vốn':fmtM(c.cost)+' đ';
-  $('#profit').textContent=c.costKnown===false?'Chưa đủ giá vốn':c.isRange?`${fmtM(c.profit)} – ${fmtM(c.profitMax)} đ`:fmtM(c.profit)+' đ';
-  $('#pmg').textContent=c.sell&&c.costKnown!==false&&!c.isRange?'· '+(c.profit/c.sell*100).toLocaleString('vi-VN',{maximumFractionDigits:1})+'% trên giá bán':'';
+  const profMin=hasCashDiscount?(vCalc.finalMin-c.cost):c.profit;
+  const profMax=hasCashDiscount?(vCalc.finalMax-c.cost):(c.profitMax??c.profit);
+  const profRange=profMin!==profMax;
+  $('#profit').textContent=c.costKnown===false?'Chưa đủ giá vốn':profRange?`${fmtM(profMin)} – ${fmtM(profMax)} đ`:fmtM(profMin)+' đ';
+  $('#pmg').textContent=dispMin&&c.costKnown!==false&&!dispRange?'· '+(profMin/dispMin*100).toLocaleString('vi-VN',{maximumFractionDigits:1})+'% trên giá bán':'';
   $('#bars').innerHTML=F.map(f=>`<div class="bar"><span>${f.n}</span><s><i style="width:${c.cost?c.sub[f.k]/c.cost*100:0}%"></i></s><b>${fmtM(c.sub[f.k])}</b></div>`).join('');
   $('#formula').textContent=`${fmtM(c.cost)} đ × (1 + ${fmtQ(q.markup)}%) = ${fmtM(c.raw)} đ${q.round?' → làm tròn lên bội số '+fmtM(q.round)+' đ':''}.`;
   if(c.fixedTotal||c.isRange)$('#formula').textContent='Phần tính theo vốn và công '+fmtM(c.regularCost+c.laborCost)+' đ × (1 + '+fmtQ(q.markup)+'%) + phần giá bán trực tiếp '+fmtRange(c.fixedMinTotal??c.fixedTotal,c.fixedMaxTotal??c.fixedTotal)+' = '+fmtRange(c.rawMin??c.raw,c.rawMax??c.raw)+' trước làm tròn.'+(c.allFlowersIncludeLabor?' (Hoa đã bao gồm công cắm.)':'');
@@ -115,7 +244,7 @@ function update(){
 function renderQuote(){
   if(catalog.sharedDatabase)totals();
   P.groups.forEach(renderLines);syncLabor();$('#mk').value=fmtQ(q.markup);$('#roundLabel').textContent=q.round?'Làm tròn lên bội số '+fmtM(q.round)+' đ':'Không làm tròn';
-  $('#cus').value=q.customer;$('#qn').value=q.name;$('#nt').value=q.note;update();
+  $('#cus').value=q.customer;$('#qn').value=q.name;$('#nt').value=q.note;renderVoucherApplyBox();update();
 }
 function productPriceText(p){if(P.selling.quoteOnly(p))return 'Liên hệ báo giá';if(P.selling.ranged(p))return fmtRange(p.salePriceMin,p.salePriceMax)+' / '+esc(p.unit)+' · Khung giá';if(P.selling.fixed(p))return fmtM(p.salePrice)+' đ / '+esc(p.unit)+' · Giá bán cố định';return fmtM(p.price)+' đ / '+esc(p.unit);}
 function productCard(p){const tier=p.f==='chau'&&p.potTier&&PT?.potTiers?.[p.potTier]?PT.potTiers[p.potTier]:'';return `<article class="tile"><div class="pic">${thumb(p)}</div><span class="tn">${esc(p.name)}</span><span class="tp">${productPriceText(p)}</span><div class="product-meta">${[tier,p.color,p.size].filter(Boolean).map(esc).join(' · ')||'Chưa có quy cách bổ sung'}${p.description?`<details><summary>Mô tả / nhận biết</summary><p>${esc(p.description)}</p></details>`:''}${p.selectionGuide?`<details><summary>Gợi ý chọn</summary><p>${esc(p.selectionGuide)}</p></details>`:''}</div><button class="btn pri add-product" data-add="${esc(p.id)}">+ Thêm vào báo giá</button></article>`;}
@@ -133,15 +262,24 @@ function addProduct(id){const p=validProducts().find(p=>p.id===id);if(!p)return;
   if(catalog.sharedDatabase&&p.f==='chau'){q.lines.chau=[{lid:p.id,name:p.name,unit:p.unit,price:p.price,img:p.img,qty:1}];renderQuote();toast('Đã chọn '+p.name);return;}
   if(existing){existing.qty=Math.min(10000,Number((existing.qty+P.selling.increment(p)).toFixed(6)));}else lines.push({lid:p.id,name:p.name,unit:p.unit,price:p.price,img:p.img,qty:P.selling.increment(p)});
   renderLines(p.f);update();toast('Đã thêm '+p.name);}
-function resetQuote(){if(!catalog)return;q=P.blank(catalog.settings);renderQuote();toast('Đã bắt đầu báo giá mới.');}
+function resetQuote(){if(!catalog)return;q=P.blank(catalog.settings);calcVoucher.selected=null;calcVoucher.chosenDiscount='';calcVoucher.chosenPercent='';calcVoucher.results=[];calcVoucher.searched=false;calcVoucher.error='';renderQuote();toast('Đã bắt đầu báo giá mới.');}
 function quoteValid(){const invalid=$('#calculatorView [aria-invalid="true"]');if(invalid){switchView('calc');invalid.reportValidity();invalid.focus();return false;}const result=totals();if(result.pricingError){toast(result.pricingError);return false;}return true;}
 async function saveQuote(){
-  if(!q||saving||!quoteValid())return;saving=true;$('#save').disabled=$('#mSave').disabled=true;
-  try{const h=await api('/api/quotes',{method:'POST',body:JSON.stringify({...q,revision:catalog.revision})});hist.unshift(h);renderHistory();toast('Đã lưu trên VPS: '+h.code);}
+  if(!q||saving||!quoteValid())return;
+  const payload={...q,revision:catalog.revision};
+  if(calcVoucher.selected){
+    const vCalc=getCalcVoucherResult(totals());
+    if(!vCalc||!vCalc.eligible){toast(vCalc?.reason||'Voucher chưa đủ điều kiện áp dụng cho báo giá này.');return;}
+    payload.voucherCode=calcVoucher.selected.code;
+    if(calcVoucher.chosenDiscount!=='')payload.voucherAppliedDiscount=Number(calcVoucher.chosenDiscount);
+    if(calcVoucher.chosenPercent!=='')payload.voucherAppliedPercent=Number(calcVoucher.chosenPercent);
+  }
+  saving=true;$('#save').disabled=$('#mSave').disabled=true;
+  try{const h=await api('/api/quotes',{method:'POST',body:JSON.stringify(payload)});hist.unshift(h);renderHistory();toast('Đã lưu trên VPS: '+h.code);}
   catch(e){toast(e.message);}finally{saving=false;$('#save').disabled=$('#mSave').disabled=false;}
 }
-function filteredHistory(){const term=normalize($('#hq').value);return hist.filter(h=>normalize([h.code,h.customer,h.name].join(' ')).includes(term));}
-function renderHistory(){const list=filteredHistory();$('#hc').textContent='· '+hist.length+' bản';$('#hbody').innerHTML=list.length?'<div class="hl">'+list.map(h=>`<article class="hi"><div><div class="code">${esc(h.code)}</div><div class="sm">${esc(fmtD(h.ts))}</div></div><div><strong>${esc(h.customer||'Khách lẻ')}</strong><div>${esc(h.name)}</div></div><div class="r"><div class="sm">Giá vốn</div>${h.costKnown===false?'Chưa đủ giá vốn':fmtM(h.cost)}</div><div class="r"><div class="sm">Giá bán</div><span class="sell">${h.isRange?fmtM(h.sellMin)+' – '+fmtM(h.sellMax):fmtM(h.sell)}</span></div><div class="ha"><button class="btn" data-history="${h.id}">Tính lại</button><button class="btn" data-excel="${h.id}">Excel</button>${authenticated?`<button class="btn" data-delete-quote="${h.id}">Xóa</button>`:''}</div></article>`).join('')+'</div>':'<p class="hempty">Chưa có báo giá phù hợp. Báo giá được lưu chung trên VPS.</p>';}
+function filteredHistory(){const term=normalize($('#hq').value);return hist.filter(h=>normalize([h.code,h.customer,h.name,h.voucher?.code].join(' ')).includes(term));}
+function renderHistory(){const list=filteredHistory();$('#hc').textContent='· '+hist.length+' bản';$('#hbody').innerHTML=list.length?'<div class="hl">'+list.map(h=>{const vLine=h.voucher?`<div class="sm">Voucher ${esc(h.voucher.code)} · ${h.voucher.isGiftOnly?esc(h.voucher.comboBenefit||h.voucher.benefitSummary):'Sau giảm: '+fmtRange(h.voucher.finalSellMin,h.voucher.finalSellMax)}</div>`:'';return `<article class="hi"><div><div class="code">${esc(h.code)}</div><div class="sm">${esc(fmtD(h.ts))}</div></div><div><strong>${esc(h.customer||'Khách lẻ')}</strong><div>${esc(h.name)}</div>${vLine}</div><div class="r"><div class="sm">Giá vốn</div>${h.costKnown===false?'Chưa đủ giá vốn':fmtM(h.cost)}</div><div class="r"><div class="sm">${h.voucher&&!h.voucher.isGiftOnly?'Sau voucher':'Giá bán'}</div><span class="sell">${h.voucher&&!h.voucher.isGiftOnly?fmtRange(h.voucher.finalSellMin,h.voucher.finalSellMax):(h.isRange?fmtM(h.sellMin)+' – '+fmtM(h.sellMax):fmtM(h.sell))}</span></div><div class="ha"><button class="btn" data-history="${h.id}">Tính lại</button><button class="btn" data-excel="${h.id}">Excel</button>${authenticated?`<button class="btn" data-delete-quote="${h.id}">Xóa</button>`:''}</div></article>`;}).join('')+'</div>':'<p class="hempty">Chưa có báo giá phù hợp. Báo giá được lưu chung trên VPS.</p>';}
 function updateQuickSummary(){
   if(!catalog||!PT||!$('#qwResultTotal'))return;
   const w=PT.normalizeWholesale(catalog.settings?.wholesale),qe=PT.normalizeQuickEstimate(catalog.settings?.quickEstimate);
@@ -272,14 +410,22 @@ function renderVoucherResults(){
   }
   box.innerHTML=`<div class="vl-grid">${voucherState.items.map((v,idx)=>{
     const tel=(v.customerPhone||'').replace(/[^\d+]/g,'');
+    const kindLabel=v.discountKindLabel||(V?.voucherDiscountKinds?.[v.discountKind||'fixed'])||'';
+    const canApply=v.effectiveStatus==='unused'&&v.customerName&&v.customerPhone;
     return `<article class="vl-card">
       <div class="vl-card-head">
-        <div><div class="vl-code">${esc(v.code)}</div><div class="vl-type">${esc(v.voucherTypeName||'')}</div></div>
+        <div>
+          <div class="vl-code">${esc(v.code)}</div>
+          <div class="vl-type">${esc(v.voucherTypeName||'')}</div>
+          ${v.programName?`<div class="vl-prog">${esc(v.programName)}</div>`:''}
+        </div>
         <span class="vl-status ${esc(v.effectiveStatus)}">${esc(statusLabels[v.effectiveStatus]||v.effectiveStatus)}</span>
       </div>
       <div>
+        ${kindLabel?`<div class="vl-kind">${esc(kindLabel)}</div>`:''}
         <div class="vl-benefit">${esc(v.benefitSummary||'')}</div>
         <div class="vl-cond">${esc(v.orderRangeText||'')}</div>
+        ${v.description?`<div class="vl-desc">${esc(v.description)}</div>`:''}
       </div>
       <div class="vl-info">
         <div class="vl-info-row"><span>Khách hàng</span><strong>${esc(v.customerName||'')}</strong></div>
@@ -288,7 +434,10 @@ function renderVoucherResults(){
         <div class="vl-info-row"><span>Hạn sử dụng</span><strong>${esc(fmtVoucherDate(v.expiresAt))}</strong></div>
         ${v.usedAt?`<div class="vl-info-row"><span>Đã sử dụng lúc</span><strong>${esc(fmtD(v.usedAt))}${v.usedOrderCode?' · '+esc(v.usedOrderCode):''}</strong></div>`:''}
       </div>
-      <div class="vl-card-foot"><button type="button" class="btn" data-copy-voucher="${idx}">Copy thông tin mã</button></div>
+      <div class="vl-card-foot">
+        ${canApply?`<button type="button" class="btn pri" data-apply-voucher="${idx}">Áp dụng vào báo giá</button>`:''}
+        <button type="button" class="btn" data-copy-voucher="${idx}">Copy thông tin mã</button>
+      </div>
     </article>`;
   }).join('')}</div>`;
 }
@@ -369,6 +518,9 @@ document.addEventListener('input',e=>{
   if(t.id==='qwRegular'){quickState.wRegular=Math.max(0,Math.floor(Number(t.value)||0));updateQuickSummary();return;}
   if(t.id==='qwYellow'){quickState.wYellow=Math.max(0,Math.floor(Number(t.value)||0));updateQuickSummary();return;}
   if(t.id==='voucherQuery'){voucherState.q=t.value;clearTimeout(voucherState.timer);voucherState.timer=setTimeout(loadVouchers,220);return;}
+  if(t.id==='calcVoucherQuery'){calcVoucher.query=t.value;return;}
+  if(t.id==='vapplyCustomPct'){calcVoucher.chosenPercent=t.value;update();return;}
+  if(t.id==='vapplyCustomCash'){calcVoucher.chosenDiscount=t.value;update();return;}
   if(['cus','qn','nt'].includes(t.id)){q[{cus:'customer',qn:'name',nt:'note'}[t.id]]=t.value;update();}
   if(t.id==='productSearch'||t.id==='productGroup')renderProducts();
   if(t.id==='mq')renderModal();if(t.id==='hq')renderHistory();if(t.id==='adminSearch')renderAdminList();
@@ -396,7 +548,11 @@ document.addEventListener('click',async e=>{
   if(b.dataset.vstatus){voucherState.status=b.dataset.vstatus;loadVouchers();return;}
   if(b.id==='voucherRefresh'){loadVouchers();return;}
   if(b.id==='voucherClear'){voucherState.q='';if($('#voucherQuery'))$('#voucherQuery').value='';loadVouchers();return;}
-  if(b.dataset.copyVoucher!==undefined){const v=voucherState.items[Number(b.dataset.copyVoucher)];if(!v)return;const labels=(V&&V.voucherIssuedStatuses)||{unused:'Chưa sử dụng',used:'Đã sử dụng',expired:'Hết hiệu lực'};const text=`Voucher: ${v.code} (${labels[v.effectiveStatus]||v.effectiveStatus})\nKhách: ${v.customerName} · ${v.customerPhone}${v.customerOrg?' · '+v.customerOrg:''}\nƯu đãi: ${v.benefitSummary} (${v.orderRangeText})`;navigator.clipboard?.writeText(text).then(()=>toast('Đã sao chép thông tin voucher để dán vào đơn / báo admin.'),()=>toast('Không sao chép tự động được; hãy chọn tay.'));return;}
+  if(b.id==='calcVoucherSearchBtn'){searchCalcVouchers();return;}
+  if(b.id==='clearCalcVoucher'){clearCalcVoucher();return;}
+  if(b.dataset.pickCalcVoucher!==undefined){const item=calcVoucher.results[Number(b.dataset.pickCalcVoucher)];if(item)attachVoucherToCalc(item);return;}
+  if(b.dataset.applyVoucher!==undefined){const v=voucherState.items[Number(b.dataset.applyVoucher)];if(v)attachVoucherToCalc(v,{jumpToCalc:true});return;}
+  if(b.dataset.copyVoucher!==undefined){const v=voucherState.items[Number(b.dataset.copyVoucher)];if(!v)return;const labels=(V&&V.voucherIssuedStatuses)||{unused:'Chưa sử dụng',used:'Đã sử dụng',expired:'Hết hiệu lực'};const text=`Voucher: ${v.code} (${labels[v.effectiveStatus]||v.effectiveStatus})${v.programName?'\nChương trình: '+v.programName:''}\nKhách: ${v.customerName} · ${v.customerPhone}${v.customerOrg?' · '+v.customerOrg:''}\nƯu đãi: ${v.benefitSummary} (${v.orderRangeText})${v.description?'\nThể lệ: '+v.description:''}`;navigator.clipboard?.writeText(text).then(()=>toast('Đã sao chép thông tin voucher để dán vào đơn / báo admin.'),()=>toast('Không sao chép tự động được; hãy chọn tay.'));return;}
   if(b.id==='copyWholesale'&&PT&&catalog){const w=PT.normalizeWholesale(catalog.settings?.wholesale),c=PT.calculateWholesale({mode:quickState.wMode,regularQty:quickState.wRegular,yellowQty:quickState.wYellow},w);const text=`Báo giá sỉ hoa lan (${c.mode==='preorder'?'Đặt trước':'Tại cửa hàng'}):\n- Tổng: ${c.totalQty} cành (${c.regularQty} cành các màu, ${c.yellowQty} cành vàng)\n- Tiền hàng dự kiến: ${fmtRange(c.totalMin,c.totalMax)}${c.depositMin!=null?'\n- Đặt cọc ('+c.depositPercent+'%): '+fmtRange(c.depositMin,c.depositMax):''}\n(Chưa gồm chậu, trang trí và phí vận chuyển)`;navigator.clipboard?.writeText(text).then(()=>toast('Đã sao chép báo giá sỉ để gửi khách.'),()=>toast('Không sao chép tự động được; hãy chọn tay.'));return;}
   if(b.id==='copyQuickPot'&&PT&&catalog){const qe=PT.normalizeQuickEstimate(catalog.settings?.quickEstimate),c=PT.calculateQuickPot({branches:quickState.pBranches,potTier:quickState.pTier,includeWood:quickState.pWood,includeDecorCombo:quickState.pDecor},qe);const text=`Báo giá ước tính chậu hoa lan:\n- ${c.branches} cành hoa lên chậu: ${fmtRange(c.flowerMin,c.flowerMax)}\n- ${PT.potTiers[quickState.pTier]}: ${fmtRange(c.potMin,c.potMax)}${quickState.pWood?'\n- Lũa (1 khúc): '+fmtRange(c.woodMin,c.woodMax):''}${quickState.pDecor?'\n- Combo trang trí: '+fmtRange(c.decorMin,c.decorMax):''}\n=> Tổng ước tính: ${fmtRange(c.totalMin,c.totalMax)} (chưa gồm phí vận chuyển, chốt theo thực tế)`;navigator.clipboard?.writeText(text).then(()=>toast('Đã sao chép báo giá ước tính để gửi khách.'),()=>toast('Không sao chép tự động được; hãy chọn tay.'));return;}
   if(b.dataset.st||b.hasAttribute('data-remove')){
@@ -438,11 +594,12 @@ document.addEventListener('submit',async e=>{
 });
 $('#refreshData').onclick=refresh;$('#reset').onclick=()=>{if(q&&P.groups.some(f=>q.lines[f].length)&&!confirm('Bỏ bản đang soạn để tạo báo giá mới?'))return;resetQuote();};
 $('#save').onclick=$('#mSave').onclick=saveQuote;
-$('#xl').onclick=()=>{if(!q||!quoteValid())return;try{const current=P.quoteFromCatalog(q,catalog);exportQuotes([{...current,code:'BAN-NHAP',ts:Date.now()}]);}catch(e){toast(e.message);}};
+$('#xl').onclick=()=>{if(!q||!quoteValid())return;try{const current=P.quoteFromCatalog(q,catalog);let voucherSnap=null;if(calcVoucher.selected){const vCalc=getCalcVoucherResult(current);if(vCalc&&vCalc.eligible)voucherSnap={code:calcVoucher.selected.code,voucherTypeName:calcVoucher.selected.voucherTypeName,programName:calcVoucher.selected.programName,customerName:calcVoucher.selected.customerName,customerPhone:calcVoucher.selected.customerPhone,benefitSummary:calcVoucher.selected.benefitSummary,comboBenefit:calcVoucher.selected.comboBenefit,discountMin:vCalc.discountMin,discountMax:vCalc.discountMax,finalSellMin:vCalc.finalMin,finalSellMax:vCalc.finalMax,isGiftOnly:vCalc.isGiftOnly};}exportQuotes([{...current,...(voucherSnap?{voucher:voucherSnap}:{}),code:'BAN-NHAP',ts:Date.now()}]);}catch(e){toast(e.message);}};
 $('#mXl').onclick=()=>$('#xl').click();$('#xall').onclick=()=>exportQuotes(filteredHistory());
 $('#mGo').onclick=()=>$('#slip').scrollIntoView({behavior:'smooth'});
 $('#mdX').onclick=$('#mDone').onclick=closeModal;$('#md').onclick=e=>{if(e.target.id==='md')closeModal();};
 document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&document.activeElement?.id==='calcVoucherQuery'){e.preventDefault();searchCalcVouchers();return;}
   if($('#md').hidden)return;if(e.key==='Escape'){closeModal();return;}
   if(e.key==='Tab'){const focusable=$$('#md button, #md input, #md summary').filter(el=>!el.disabled&&el.getClientRects().length);const first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
 });

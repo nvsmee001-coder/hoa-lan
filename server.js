@@ -112,8 +112,27 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
             if (input.revision !== catalog.revision) throw error('Bảng giá đã thay đổi. Bấm Cập nhật bảng giá rồi kiểm tra lại trước khi lưu.',409);
             const result=Pricing.quoteFromCatalog(input,catalog);
             if(result.cost<=0)throw error('Chưa có hạng mục nào có giá để lưu.');
+            let appliedVoucher=null;
+            const voucherCode=typeof input.voucherCode==='string'?input.voucherCode.trim().toUpperCase():'';
+            if(voucherCode){
+              let vList=[];try{vList=JSON.parse(await fs.readFile(path.join(dataDir,'vouchers.json'),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+              const found=(Array.isArray(vList)?vList:[]).find(v=>String(v.code||'').toUpperCase()===voucherCode);
+              if(!found)throw error('Không tìm thấy mã voucher “'+voucherCode+'” đã cấp cho khách hàng.',404);
+              const v={...found,effectiveStatus:Vouchers.effectiveVoucherStatus(found)};
+              const vCalc=Vouchers.calculateVoucherDiscount(v,{min:result.sellMin??result.sell,max:result.sellMax??result.sell},{chosenDiscount:input.voucherAppliedDiscount,chosenPercent:input.voucherAppliedPercent});
+              if(!vCalc.eligible)throw error(vCalc.reason||'Voucher chưa đủ điều kiện áp dụng cho báo giá này.',400);
+              appliedVoucher={
+                code:v.code,voucherTypeId:v.voucherTypeId||'',voucherTypeName:v.voucherTypeName||'',programName:v.programName||'',
+                discountKind:Vouchers.normalizeDiscountKind(v.discountKind),discountKindLabel:Vouchers.voucherDiscountKinds[Vouchers.normalizeDiscountKind(v.discountKind)],
+                customerName:v.customerName||'',customerPhone:v.customerPhone||'',customerOrg:v.customerOrg||'',
+                benefitSummary:v.benefitSummary||Vouchers.formatBenefitSummary(v),orderRangeText:v.orderRangeText||Vouchers.formatOrderRange(v.minOrderAmount,v.maxOrderAmount),
+                description:v.description||'',comboBenefit:v.comboBenefit||'',
+                discountMin:vCalc.discountMin,discountMax:vCalc.discountMax,sellBeforeMin:vCalc.orderMin,sellBeforeMax:vCalc.orderMax,
+                finalSellMin:vCalc.finalMin,finalSellMax:vCalc.finalMax,isGiftOnly:vCalc.isGiftOnly
+              };
+            }
             const now=Date.now(),id=randomBytes(10).toString('hex');
-            const h={...result,id,code:`BG-${new Date(now).toISOString().slice(0,10).replace(/-/g,'')}-${id.slice(0,6).toUpperCase()}`,ts:now,catalogRevision:catalog.revision};
+            const h={...result,...(appliedVoucher?{voucher:appliedVoucher}:{}),id,code:`BG-${new Date(now).toISOString().slice(0,10).replace(/-/g,'')}-${id.slice(0,6).toUpperCase()}`,ts:now,catalogRevision:catalog.revision};
             const next=[h,...quotes]; await write('quotes.json',next);quotes=next;return h;
           });
           return json(res,201,quote);

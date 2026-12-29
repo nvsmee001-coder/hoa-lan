@@ -9,10 +9,14 @@ import {phonePattern} from '@/lib/contact-validation';
 import {
   voucherRegistrationStatuses,
   voucherIssuedStatuses,
+  voucherDiscountKinds,
+  voucherDiscountKindOrder,
+  normalizeDiscountKind,
   formatBenefitSummary,
   formatOrderRange,
   normalizeDigits,
   type VoucherCustomerGroup,
+  type VoucherDiscountKind,
   type VoucherEffectiveStatus,
   type VoucherEventConfig,
   type VoucherRawStatus,
@@ -30,13 +34,15 @@ type Registration={
   nearestTier?:{id:string;title:string;priceLabel:string;exact:boolean;distance:number}|null;
   budgetLabel:string;
   note:string;sourceChannel:string;sourceVoucherTypeId:string;issuedVoucherId:string|null;
-  issuedVoucher:{id:string;code:string;voucherTypeName:string;benefitSummary:string;orderRangeText:string;effectiveStatus:VoucherEffectiveStatus;expiresAt:string|null}|null;
+  issuedVoucher:{id:string;code:string;voucherTypeName:string;programName?:string;discountKind?:VoucherDiscountKind;benefitSummary:string;orderRangeText:string;description?:string;effectiveStatus:VoucherEffectiveStatus;expiresAt:string|null}|null;
   adminNote:string;createdAt:string;updatedAt:string;suggestedTypeId:string;suggestedTypeName:string;suggestedReason:string;
   suggestedOptions?:SuggestedOption[];
   phoneHistory?:{priorRegistrations:number;priorVouchers:{id:string;code:string;voucherTypeName:string;effectiveStatus:VoucherEffectiveStatus}[]};
 };
 type IssuedVoucher={
-  id:string;code:string;voucherTypeId:string;voucherTypeName:string;registrationId:string|null;
+  id:string;code:string;voucherTypeId:string;voucherTypeName:string;programName?:string;
+  discountKind?:VoucherDiscountKind;discountKindLabel?:string;description?:string;
+  registrationId:string|null;
   status:VoucherRawStatus;effectiveStatus:VoucherEffectiveStatus;customerGroup:VoucherCustomerGroup;
   customerName:string;customerPhone:string;customerOrg:string;customerEmail:string;
   desiredAmount:number|null;benefitOverride:string;benefitSummary:string;orderRangeText:string;
@@ -69,14 +75,15 @@ function zaloHref(phone?:string|null){
   const digits=normalizeDigits(phone||'');
   return digits.length>=8?'https://zalo.me/'+digits:'';
 }
-function buildCustomerMessage(v:{code:string;customerName:string;voucherTypeName:string;benefitSummary:string;orderRangeText?:string;expiresAt:string|null;brandName?:string}){
+function buildCustomerMessage(v:{code:string;customerName:string;voucherTypeName:string;programName?:string;benefitSummary:string;orderRangeText?:string;description?:string;expiresAt:string|null;brandName?:string}){
   const brand=v.brandName||'Van Orchids';
   const exp=v.expiresAt?'Hạn sử dụng đến hết ngày '+new Date(v.expiresAt).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+'.':'';
   return [
-    `Chào ${v.customerName}, ${brand} gửi bạn mã ưu đãi ${v.voucherTypeName}:`,
+    `Chào ${v.customerName}, ${brand} gửi bạn mã ưu đãi ${v.voucherTypeName}${v.programName?' ('+v.programName+')':''}:`,
     `- Mã voucher riêng của bạn: ${v.code}`,
-    `- Ưu đãi: ${v.benefitSummary}`,
-    v.orderRangeText?`- Điều kiện: ${v.orderRangeText}`:'',
+    `- Mức ưu đãi: ${v.benefitSummary}`,
+    v.orderRangeText?`- Điều kiện đơn hàng: ${v.orderRangeText}`:'',
+    v.description?`- Thể lệ chương trình: ${v.description}`:'',
     exp?`- ${exp}`:'',
     'Bạn gửi mã này cho chuyên viên tư vấn khi đặt chậu hoa lan để được áp dụng ưu đãi nhé.'
   ].filter(Boolean).join('\n');
@@ -348,11 +355,17 @@ export function AdminVouchers({onChangeCount,onLogoChange}:{onChangeCount?:(pend
     setEditingType({
       id:'vc_'+Date.now().toString(36),
       name:'',
+      programName:'',
       codePrefix:'VO',
       customerGroups:['individual'],
+      discountKind:'fixed',
       benefitLabel:'Giảm trực tiếp',
       discountMin:100000,
       discountMax:300000,
+      percentMin:10,
+      percentMax:10,
+      maxDiscountAmount:null,
+      comboBenefit:'',
       extraNote:'',
       minOrderAmount:1000000,
       maxOrderAmount:null,
@@ -724,7 +737,7 @@ export function AdminVouchers({onChangeCount,onLogoChange}:{onChangeCount?:(pend
                       </div>
                       <div className="voucher-code-actions">
                         <span className={'voucher-status-pill '+selectedReg.issuedVoucher.effectiveStatus}>{voucherIssuedStatuses[selectedReg.issuedVoucher.effectiveStatus]}</span>
-                        <button type="button" className="button primary admin-compact" onClick={()=>copyText('reg-msg',buildCustomerMessage({code:selectedReg.issuedVoucher!.code,customerName:selectedReg.name,voucherTypeName:selectedReg.issuedVoucher!.voucherTypeName,benefitSummary:selectedReg.issuedVoucher!.benefitSummary,orderRangeText:selectedReg.issuedVoucher!.orderRangeText,expiresAt:selectedReg.issuedVoucher!.expiresAt,brandName}))}>
+                        <button type="button" className="button primary admin-compact" onClick={()=>copyText('reg-msg',buildCustomerMessage({code:selectedReg.issuedVoucher!.code,customerName:selectedReg.name,voucherTypeName:selectedReg.issuedVoucher!.voucherTypeName,programName:selectedReg.issuedVoucher!.programName,benefitSummary:selectedReg.issuedVoucher!.benefitSummary,orderRangeText:selectedReg.issuedVoucher!.orderRangeText,description:selectedReg.issuedVoucher!.description,expiresAt:selectedReg.issuedVoucher!.expiresAt,brandName}))}>
                           {copiedKey==='reg-msg'?<><Check size={14}/>Đã copy tin nhắn</>:<><Copy size={14}/>Copy tin nhắn gửi khách</>}
                         </button>
                         {zaloHref(selectedReg.phone)&&(
@@ -899,7 +912,7 @@ export function AdminVouchers({onChangeCount,onLogoChange}:{onChangeCount?:(pend
               <div className="admin-panel">
                 <div className="voucher-code-hero">
                   <div>
-                    <small>{selectedIssued.voucherTypeName}</small>
+                    <small>{selectedIssued.voucherTypeName}{selectedIssued.programName?' · '+selectedIssued.programName:''}{selectedIssued.discountKindLabel?' · '+selectedIssued.discountKindLabel:''}</small>
                     <strong>{selectedIssued.code}</strong>
                     <small>{selectedIssued.benefitSummary} · {selectedIssued.orderRangeText}</small>
                   </div>
@@ -931,6 +944,8 @@ export function AdminVouchers({onChangeCount,onLogoChange}:{onChangeCount?:(pend
                 )}
 
                 <dl className="voucher-detail-dl">
+                  {selectedIssued.programName&&<div><dt>Chương trình</dt><dd>{selectedIssued.programName}</dd></div>}
+                  {selectedIssued.description&&<div><dt>Thể lệ áp dụng</dt><dd>{selectedIssued.description}</dd></div>}
                   <div><dt>Ngày cấp</dt><dd>{fmtDateTime(selectedIssued.issuedAt)}</dd></div>
                   <div><dt>Hạn sử dụng</dt><dd>{selectedIssued.expiresAt?fmtDateTime(selectedIssued.expiresAt):'Không giới hạn'}</dd></div>
                   {selectedIssued.usedAt&&<div><dt>Thời điểm sử dụng</dt><dd>{fmtDateTime(selectedIssued.usedAt)}</dd></div>}
@@ -1019,11 +1034,11 @@ export function AdminVouchers({onChangeCount,onLogoChange}:{onChangeCount?:(pend
               </div>
               <div className="admin-list">
                 {filteredTypes.map(t=>(
-                  <button type="button" key={t.id} className={editingType?.id===t.id&&!isNewType?'active':''} onClick={()=>{setIsNewType(false);setConfirmDeleteType(false);setEditingType({...t,customerGroups:[...t.customerGroups]});setError('');setMessage('');}}>
+                  <button type="button" key={t.id} className={editingType?.id===t.id&&!isNewType?'active':''} onClick={()=>{setIsNewType(false);setConfirmDeleteType(false);setEditingType({...t,discountKind:normalizeDiscountKind(t.discountKind),programName:t.programName||'',percentMin:t.percentMin??10,percentMax:t.percentMax??10,maxDiscountAmount:t.maxDiscountAmount??null,comboBenefit:t.comboBenefit||'',customerGroups:[...t.customerGroups]});setError('');setMessage('');}}>
                     <div className="voucher-admin-list-row">
                       <div>
                         <strong>{t.name}</strong>
-                        <small>ID: {t.id} · Tiền tố mã: {t.codePrefix}</small>
+                        <small>{voucherDiscountKinds[normalizeDiscountKind(t.discountKind)]}{t.programName?' · '+t.programName:''}</small>
                         <small>{formatBenefitSummary(t)} · {formatOrderRange(t.minOrderAmount,t.maxOrderAmount)}</small>
                       </div>
                       <span className={'voucher-status-pill '+(t.active?'unused':'used')}>{t.active?'Đang dùng':'Đang ẩn'}</span>
@@ -1071,32 +1086,102 @@ export function AdminVouchers({onChangeCount,onLogoChange}:{onChangeCount?:(pend
                     </label>
                   </div>
 
+                  <div className="field-grid">
+                    <label>
+                      Tên loại voucher
+                      <input required maxLength={150} placeholder="VD: Voucher Quà tặng doanh nghiệp" value={editingType.name} onChange={e=>setEditingType({...editingType,name:e.target.value})}/>
+                    </label>
+                    <label>
+                      Tên chương trình (tùy chọn)
+                      <input maxLength={160} placeholder="VD: Ưu đãi khai trương / Tri ân Tết" value={editingType.programName||''} onChange={e=>setEditingType({...editingType,programName:e.target.value})}/>
+                    </label>
+                  </div>
+
+                  <div className="field-grid">
+                    <label>
+                      Hình thức giảm / ưu đãi
+                      <select
+                        value={normalizeDiscountKind(editingType.discountKind)}
+                        onChange={e=>{
+                          const nextKind=e.target.value as VoucherDiscountKind;
+                          const defaultLabel=nextKind==='percent'?'Giảm':nextKind==='combo'?'Ưu đãi combo':'Giảm trực tiếp';
+                          const currentLabel=(editingType.benefitLabel||'').trim();
+                          const shouldSwapLabel=!currentLabel||['Giảm trực tiếp','Giảm','Ưu đãi combo'].includes(currentLabel);
+                          setEditingType({
+                            ...editingType,
+                            discountKind:nextKind,
+                            benefitLabel:shouldSwapLabel?defaultLabel:editingType.benefitLabel,
+                            percentMin:editingType.percentMin||10,
+                            percentMax:editingType.percentMax||10
+                          });
+                        }}
+                      >
+                        {voucherDiscountKindOrder.map(k=>(
+                          <option key={k} value={k}>{voucherDiscountKinds[k]}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Nhãn ưu đãi hiển thị
+                      <input required maxLength={80} placeholder="Giảm trực tiếp / Giảm / Chiết khấu mỗi đợt" value={editingType.benefitLabel} onChange={e=>setEditingType({...editingType,benefitLabel:e.target.value})}/>
+                    </label>
+                  </div>
+
+                  {normalizeDiscountKind(editingType.discountKind)==='percent'?(
+                    <>
+                      <div className="field-grid">
+                        <label>
+                          Mức giảm tối thiểu (%)
+                          <input type="number" min="0.5" max="100" step="0.5" required value={editingType.percentMin??10} onChange={e=>setEditingType({...editingType,percentMin:Number(e.target.value)||0})}/>
+                        </label>
+                        <label>
+                          Mức giảm tối đa (% · nhập bằng nhau nếu cố định)
+                          <input type="number" min="0.5" max="100" step="0.5" required value={editingType.percentMax??editingType.percentMin??10} onChange={e=>setEditingType({...editingType,percentMax:Number(e.target.value)||0})}/>
+                        </label>
+                      </div>
+                      <label>
+                        Giảm tối đa không quá (đ · bỏ trống nếu không giới hạn trần)
+                        <input type="number" min="0" step="50000" placeholder="VD: 500000" value={editingType.maxDiscountAmount??''} onChange={e=>setEditingType({...editingType,maxDiscountAmount:e.target.value===''?null:Number(e.target.value)})}/>
+                      </label>
+                    </>
+                  ):normalizeDiscountKind(editingType.discountKind)==='combo'?(
+                    <>
+                      <label>
+                        Nội dung ưu đãi combo / quà tặng kèm
+                        <textarea rows={2} required maxLength={300} placeholder="VD: Miễn phí giao nội thành & tặng combo lá phụ trang trí, hoặc Đặt từ 2 chậu giảm 10% chậu thứ 2" value={editingType.comboBenefit||''} onChange={e=>setEditingType({...editingType,comboBenefit:e.target.value})}/>
+                      </label>
+                      <div className="field-grid">
+                        <label>
+                          Giảm thêm tiền mặt tối thiểu (đ · để 0 nếu chỉ tặng quà/dịch vụ)
+                          <input type="number" min="0" step="10000" value={editingType.discountMin} onChange={e=>setEditingType({...editingType,discountMin:Number(e.target.value)||0})}/>
+                        </label>
+                        <label>
+                          Giảm thêm tiền mặt tối đa (đ)
+                          <input type="number" min="0" step="10000" value={editingType.discountMax} onChange={e=>setEditingType({...editingType,discountMax:Number(e.target.value)||0})}/>
+                        </label>
+                      </div>
+                    </>
+                  ):(
+                    <div className="field-grid">
+                      <label>
+                        Mức giảm tối thiểu (đ)
+                        <input type="number" min="0" step="10000" required value={editingType.discountMin} onChange={e=>setEditingType({...editingType,discountMin:Number(e.target.value)||0})}/>
+                      </label>
+                      <label>
+                        Mức giảm tối đa (đ · nhập bằng nhau nếu giảm cố định)
+                        <input type="number" min="0" step="10000" required value={editingType.discountMax} onChange={e=>setEditingType({...editingType,discountMax:Number(e.target.value)||0})}/>
+                      </label>
+                    </div>
+                  )}
+
                   <label>
-                    Tên loại voucher
-                    <input required maxLength={150} placeholder="VD: Voucher Quà tặng doanh nghiệp" value={editingType.name} onChange={e=>setEditingType({...editingType,name:e.target.value})}/>
+                    Ghi chú ưu đãi phụ / thay thế (tùy chọn)
+                    <input maxLength={200} placeholder="VD: Hoặc hỗ trợ phí giao tối đa 50.000 đ" value={editingType.extraNote} onChange={e=>setEditingType({...editingType,extraNote:e.target.value})}/>
                   </label>
 
-                  <div className="field-grid">
-                    <label>
-                      Nhãn ưu đãi
-                      <input required maxLength={80} placeholder="Giảm trực tiếp / Chiết khấu mỗi đợt" value={editingType.benefitLabel} onChange={e=>setEditingType({...editingType,benefitLabel:e.target.value})}/>
-                    </label>
-                    <label>
-                      Ghi chú ưu đãi phụ (tùy chọn)
-                      <input maxLength={200} placeholder="VD: Hoặc hỗ trợ phí giao tối đa 50.000 đ" value={editingType.extraNote} onChange={e=>setEditingType({...editingType,extraNote:e.target.value})}/>
-                    </label>
-                  </div>
-
-                  <div className="field-grid">
-                    <label>
-                      Mức giảm tối thiểu (đ)
-                      <input type="number" min="0" step="10000" required value={editingType.discountMin} onChange={e=>setEditingType({...editingType,discountMin:Number(e.target.value)||0})}/>
-                    </label>
-                    <label>
-                      Mức giảm tối đa (đ)
-                      <input type="number" min="0" step="10000" required value={editingType.discountMax} onChange={e=>setEditingType({...editingType,discountMax:Number(e.target.value)||0})}/>
-                    </label>
-                  </div>
+                  <p className="admin-note" style={{margin:'-4px 0 4px'}}>
+                    Hiển thị tóm tắt ưu đãi: <strong>{formatBenefitSummary(editingType)}</strong>
+                  </p>
 
                   <div className="field-grid">
                     <label>

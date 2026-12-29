@@ -7,7 +7,7 @@ const Pricing=require('./pricing');
 const {productMissingWithBase,recipeMissing}=require('./hoa-lan-shop/lib/shared/catalog-readiness.cjs');
 const {normalizeWholesale,normalizeQuickEstimate}=require('./hoa-lan-shop/lib/shared/pricing-tables.cjs');
 const {unifyAdminData,staffTemplate}=require('./hoa-lan-shop/lib/shared/admin-migration.cjs');
-const {effectiveVoucherStatus,formatBenefitSummary,formatOrderRange,hasValidLookupQuery,matchesVoucherLookup}=require('./hoa-lan-shop/lib/shared/vouchers.cjs');
+const {voucherDiscountKinds,normalizeDiscountKind,effectiveVoucherStatus,formatBenefitSummary,formatOrderRange,calculateVoucherDiscount,hasValidLookupQuery,matchesVoucherLookup}=require('./hoa-lan-shop/lib/shared/vouchers.cjs');
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const copy=value=>JSON.parse(JSON.stringify(value));
 const ignored=new Set(['revision','updatedAt','sharedUpdatedAt','priceConfirmed','laborConfirmed','reviewed','legacyPricing','legacyItems','salt','hash']);
@@ -88,12 +88,81 @@ async function open({connectionString=process.env.DATABASE_URL,db,requireImport=
       return catalog(c);
     });
   }
+  function serializeLookupVoucher(r){
+    const snap=r.snapshot||{};
+    const discountKind=normalizeDiscountKind(snap.discountKind);
+    const expiresAt=r.expires_at?new Date(r.expires_at).toISOString():null;
+    const issuedAt=r.issued_at?new Date(r.issued_at).toISOString():null;
+    const usedAt=r.used_at?new Date(r.used_at).toISOString():null;
+    const effectiveStatus=effectiveVoucherStatus({status:r.status,expiresAt});
+    return {
+      code:r.code,
+      voucherTypeId:r.voucher_type_id,
+      voucherTypeName:snap.name||r.voucher_type_id,
+      programName:snap.programName||'',
+      discountKind,
+      discountKindLabel:voucherDiscountKinds[discountKind],
+      discountMin:snap.discountMin==null?0:Number(snap.discountMin),
+      discountMax:snap.discountMax==null?0:Number(snap.discountMax),
+      percentMin:snap.percentMin==null?0:Number(snap.percentMin),
+      percentMax:snap.percentMax==null?0:Number(snap.percentMax),
+      maxDiscountAmount:snap.maxDiscountAmount==null?null:Number(snap.maxDiscountAmount),
+      comboBenefit:snap.comboBenefit||'',
+      extraNote:snap.extraNote||'',
+      description:snap.description||'',
+      benefitSummary:formatBenefitSummary(snap,r.benefit_override),
+      orderRangeText:formatOrderRange(snap.minOrderAmount,snap.maxOrderAmount),
+      minOrderAmount:snap.minOrderAmount==null?0:Number(snap.minOrderAmount),
+      maxOrderAmount:snap.maxOrderAmount==null?null:Number(snap.maxOrderAmount),
+      customerName:r.customer_name,
+      customerPhone:r.customer_phone,
+      customerOrg:r.customer_org||'',
+      effectiveStatus,
+      issuedAt,
+      expiresAt,
+      usedAt,
+      usedOrderCode:r.used_order_code||''
+    };
+  }
   async function createQuote(input){
     return db.transaction(async c=>{
       const current=await catalog(c,true);
       if(input.revision!==current.revision)fail('Bảng giá đã thay đổi. Cập nhật bảng giá trước khi lưu.',409);
       const result=Pricing.quoteFromCatalog(input,current);if(result.sell<=0&&!result.hasQuoteOnly)fail('Chưa có thành phần có giá để lưu.');
-      const ts=Date.now(),id=randomBytes(10).toString('hex'),quote={...result,id,code:'BG-'+new Date(ts).toISOString().slice(0,10).replace(/-/g,'')+'-'+id.slice(0,6).toUpperCase(),ts,catalogRevision:current.revision};
+      let appliedVoucher=null;
+      const voucherCode=typeof input.voucherCode==='string'?input.voucherCode.trim().toUpperCase():'';
+      if(voucherCode){
+        const hasTable=(await c.query("SELECT to_regclass('public.vouchers_issued') IS NOT NULL AS ok")).rows[0]?.ok;
+        if(!hasTable)fail('Hệ thống voucher chưa sẵn sàng.',400);
+        const vRow=(await c.query('SELECT code,voucher_type_id,status,customer_name,customer_phone,customer_org,benefit_override,snapshot,used_order_code,issued_at,expires_at,used_at FROM vouchers_issued WHERE upper(code)=$1',[voucherCode])).rows[0];
+        if(!vRow)fail('Không tìm thấy mã voucher “'+voucherCode+'” đã cấp cho khách hàng.',404);
+        const v=serializeLookupVoucher(vRow);
+        const vCalc=calculateVoucherDiscount(v,{min:result.sellMin??result.sell,max:result.sellMax??result.sell},{chosenDiscount:input.voucherAppliedDiscount,chosenPercent:input.voucherAppliedPercent});
+        if(!vCalc.eligible)fail(vCalc.reason||'Voucher chưa đủ điều kiện áp dụng cho báo giá này.',400);
+        appliedVoucher={
+          code:v.code,
+          voucherTypeId:v.voucherTypeId,
+          voucherTypeName:v.voucherTypeName,
+          programName:v.programName,
+          discountKind:v.discountKind,
+          discountKindLabel:v.discountKindLabel,
+          customerName:v.customerName,
+          customerPhone:v.customerPhone,
+          customerOrg:v.customerOrg,
+          benefitSummary:v.benefitSummary,
+          orderRangeText:v.orderRangeText,
+          description:v.description,
+          comboBenefit:v.comboBenefit,
+          discountMin:vCalc.discountMin,
+          discountMax:vCalc.discountMax,
+          sellBeforeMin:vCalc.orderMin,
+          sellBeforeMax:vCalc.orderMax,
+          finalSellMin:vCalc.finalMin,
+          finalSellMax:vCalc.finalMax,
+          isGiftOnly:vCalc.isGiftOnly
+        };
+      }
+      const ts=Date.now(),id=randomBytes(10).toString('hex'),quote={...result,...(appliedVoucher?{voucher:appliedVoucher}:{}),id,code:'BG-'+new Date(ts).toISOString().slice(0,10).replace(/-/g,'')+'-'+id.slice(0,6).toUpperCase(),ts,catalogRevision:current.revision};
       await c.query('INSERT INTO internal_quotes(id,data) VALUES($1,$2::jsonb)',[id,JSON.stringify(quote)]);
       await audit(c,'internal_quote',id,quote.code,'create','Lưu báo giá nội bộ',{},quote);return quote;
     });
@@ -103,30 +172,7 @@ async function open({connectionString=process.env.DATABASE_URL,db,requireImport=
     const hasTable=(await db.query("SELECT to_regclass('public.vouchers_issued') IS NOT NULL AS ok")).rows[0]?.ok;
     if(!hasTable)return {items:[],total:0,queryRequired:true,minQueryLength:3,counts:{all:0,unused:0,used:0,expired:0}};
     const rows=(await db.query('SELECT code,voucher_type_id,status,customer_name,customer_phone,customer_org,benefit_override,snapshot,used_order_code,issued_at,expires_at,used_at FROM vouchers_issued ORDER BY issued_at DESC')).rows;
-    const all=rows.map(r=>{
-      const snap=r.snapshot||{};
-      const expiresAt=r.expires_at?new Date(r.expires_at).toISOString():null;
-      const issuedAt=r.issued_at?new Date(r.issued_at).toISOString():null;
-      const usedAt=r.used_at?new Date(r.used_at).toISOString():null;
-      const effectiveStatus=effectiveVoucherStatus({status:r.status,expiresAt});
-      return {
-        code:r.code,
-        voucherTypeId:r.voucher_type_id,
-        voucherTypeName:snap.name||r.voucher_type_id,
-        benefitSummary:formatBenefitSummary(snap,r.benefit_override),
-        orderRangeText:formatOrderRange(snap.minOrderAmount,snap.maxOrderAmount),
-        minOrderAmount:snap.minOrderAmount==null?0:Number(snap.minOrderAmount),
-        maxOrderAmount:snap.maxOrderAmount==null?null:Number(snap.maxOrderAmount),
-        customerName:r.customer_name,
-        customerPhone:r.customer_phone,
-        customerOrg:r.customer_org||'',
-        effectiveStatus,
-        issuedAt,
-        expiresAt,
-        usedAt,
-        usedOrderCode:r.used_order_code||''
-      };
-    });
+    const all=rows.map(serializeLookupVoucher);
     const q=String(query.q||''),status=String(query.status||'all');
     const counts={
       all:all.length,

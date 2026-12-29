@@ -7,6 +7,8 @@ import {referenceCatalogImage} from './catalog-media';
 import {
   voucherCustomerGroups,
   voucherCustomerGroupOrder,
+  voucherDiscountKinds,
+  normalizeDiscountKind,
   effectiveVoucherStatus,
   formatBenefitSummary,
   formatBudgetRange,
@@ -20,6 +22,7 @@ import {
   normalizeCode,
   normalizeVoucherEventConfig,
   type VoucherCustomerGroup,
+  type VoucherDiscountKind,
   type VoucherEventConfig,
   type VoucherShowcaseTier,
   type VoucherType,
@@ -50,19 +53,53 @@ function safeVoucherImage(raw: unknown): string {
   return imageUrl(s);
 }
 
+function percentValue(raw: unknown, label: string): number {
+  const n = Number(String(raw ?? '').replace(',', '.'));
+  if (!Number.isFinite(n) || n < 0 || n > 100) fail(label + ' cần nằm trong khoảng 0 đến 100%.');
+  return Math.round(n * 100) / 100;
+}
+
 function validateVoucherTypeInput(input: Record<string, unknown>, existing?: VoucherType): VoucherType {
   const id = clean(input.id, 'Mã loại voucher', 60);
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,59}$/.test(id)) fail('Mã loại voucher chỉ dùng chữ, số, dấu gạch ngang hoặc gạch dưới (2–60 ký tự).');
   const name = clean(input.name, 'Tên loại voucher', 150);
+  const programName = clean(input.programName ?? '', 'Tên chương trình', 160, false);
   const rawPrefix = clean(input.codePrefix ?? 'VO', 'Tiền tố mã cấp', 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!rawPrefix || rawPrefix.length < 1 || rawPrefix.length > 10) fail('Tiền tố mã cấp cần từ 1 đến 10 ký tự chữ/số không dấu.');
   const groupsRaw = Array.isArray(input.customerGroups) ? input.customerGroups : [];
   const customerGroups = Array.from(new Set(groupsRaw.map(g => validateCustomerGroup(g))));
   if (!customerGroups.length) fail('Chọn ít nhất một nhóm khách hàng áp dụng.');
-  const benefitLabel = clean(input.benefitLabel ?? 'Giảm trực tiếp', 'Nhãn ưu đãi', 80);
-  const discountMin = amount(input.discountMin ?? 0, 'Mức ưu đãi tối thiểu', 1000000000);
-  const discountMax = amount(input.discountMax ?? discountMin, 'Mức ưu đãi tối đa', 1000000000);
-  if (discountMax < discountMin) fail('Mức ưu đãi tối đa phải lớn hơn hoặc bằng mức tối thiểu.');
+  const rawKind = String(input.discountKind ?? existing?.discountKind ?? 'fixed').trim();
+  if (!Object.prototype.hasOwnProperty.call(voucherDiscountKinds, rawKind)) fail('Hình thức ưu đãi chưa hợp lệ.');
+  const discountKind = rawKind as VoucherDiscountKind;
+  const defaultLabel = discountKind === 'percent' ? 'Giảm' : discountKind === 'combo' ? 'Ưu đãi combo' : 'Giảm trực tiếp';
+  const benefitLabel = clean(input.benefitLabel ?? defaultLabel, 'Nhãn ưu đãi', 80);
+
+  let discountMin = 0;
+  let discountMax = 0;
+  let percentMin = 0;
+  let percentMax = 0;
+  let maxDiscountAmount: number | null = null;
+  let comboBenefit = '';
+
+  if (discountKind === 'percent') {
+    percentMin = percentValue(input.percentMin ?? 0, 'Mức giảm % tối thiểu');
+    percentMax = percentValue(input.percentMax ?? percentMin, 'Mức giảm % tối đa');
+    if (percentMin <= 0) fail('Mức giảm theo phần trăm cần lớn hơn 0%.');
+    if (percentMax < percentMin) fail('Mức giảm % tối đa phải lớn hơn hoặc bằng mức tối thiểu.');
+    maxDiscountAmount = input.maxDiscountAmount === '' || input.maxDiscountAmount == null ? null : amount(input.maxDiscountAmount, 'Mức giảm tối đa (đ)', 1000000000);
+    if (maxDiscountAmount != null && maxDiscountAmount <= 0) maxDiscountAmount = null;
+  } else if (discountKind === 'combo') {
+    comboBenefit = clean(input.comboBenefit ?? '', 'Nội dung ưu đãi combo / quà tặng', 300);
+    discountMin = amount(input.discountMin ?? 0, 'Giảm tiền mặt đi kèm tối thiểu', 1000000000);
+    discountMax = amount(input.discountMax ?? discountMin, 'Giảm tiền mặt đi kèm tối đa', 1000000000);
+    if (discountMax < discountMin) fail('Mức giảm tối đa phải lớn hơn hoặc bằng mức tối thiểu.');
+  } else {
+    discountMin = amount(input.discountMin ?? 0, 'Mức ưu đãi tối thiểu', 1000000000);
+    discountMax = amount(input.discountMax ?? discountMin, 'Mức ưu đãi tối đa', 1000000000);
+    if (discountMax < discountMin) fail('Mức ưu đãi tối đa phải lớn hơn hoặc bằng mức tối thiểu.');
+  }
+
   const minOrderAmount = amount(input.minOrderAmount ?? 0, 'Giá trị đơn tối thiểu', 10000000000);
   const maxOrderAmount = input.maxOrderAmount === '' || input.maxOrderAmount == null ? null : amount(input.maxOrderAmount, 'Giá trị đơn tối đa', 10000000000);
   if (maxOrderAmount != null && maxOrderAmount < minOrderAmount) fail('Giá trị đơn tối đa phải lớn hơn hoặc bằng giá trị đơn tối thiểu.');
@@ -72,11 +109,17 @@ function validateVoucherTypeInput(input: Record<string, unknown>, existing?: Vou
   return {
     id,
     name,
+    programName,
     codePrefix: rawPrefix,
     customerGroups,
+    discountKind,
     benefitLabel,
     discountMin,
     discountMax,
+    percentMin,
+    percentMax,
+    maxDiscountAmount,
+    comboBenefit,
     extraNote: clean(input.extraNote ?? '', 'Ghi chú ưu đãi phụ', 200, false),
     minOrderAmount,
     maxOrderAmount,
@@ -99,6 +142,7 @@ function parseOptionalExpiresAt(raw: unknown): string | null {
 
 function serializeIssued(row: Record<string, any>) {
   const snap = (row.snapshot || {}) as Partial<VoucherType>;
+  const discountKind = normalizeDiscountKind(snap.discountKind);
   const expiresAt = row.expires_at ? new Date(row.expires_at).toISOString() : null;
   const issuedAt = row.issued_at ? new Date(row.issued_at).toISOString() : new Date().toISOString();
   const usedAt = row.used_at ? new Date(row.used_at).toISOString() : null;
@@ -108,6 +152,17 @@ function serializeIssued(row: Record<string, any>) {
     code: row.code as string,
     voucherTypeId: row.voucher_type_id as string,
     voucherTypeName: (snap.name || row.voucher_type_id) as string,
+    programName: (snap.programName || '') as string,
+    discountKind,
+    discountKindLabel: voucherDiscountKinds[discountKind],
+    discountMin: snap.discountMin == null ? 0 : Number(snap.discountMin),
+    discountMax: snap.discountMax == null ? 0 : Number(snap.discountMax),
+    percentMin: snap.percentMin == null ? 0 : Number(snap.percentMin),
+    percentMax: snap.percentMax == null ? 0 : Number(snap.percentMax),
+    maxDiscountAmount: snap.maxDiscountAmount == null ? null : Number(snap.maxDiscountAmount),
+    comboBenefit: (snap.comboBenefit || '') as string,
+    extraNote: (snap.extraNote || '') as string,
+    description: (snap.description || '') as string,
     registrationId: (row.registration_id || null) as string | null,
     status: row.status as VoucherRawStatus,
     effectiveStatus,
@@ -182,7 +237,7 @@ function serializeRegistration(
     sourceChannel: (row.source_channel || 'direct') as string,
     sourceVoucherTypeId: (row.source_voucher_type_id || '') as string,
     issuedVoucherId: (row.issued_voucher_id || null) as string | null,
-    issuedVoucher: issued ? { id: issued.id, code: issued.code, voucherTypeName: issued.voucherTypeName, benefitSummary: issued.benefitSummary, orderRangeText: issued.orderRangeText, effectiveStatus: issued.effectiveStatus, expiresAt: issued.expiresAt } : null,
+    issuedVoucher: issued ? { id: issued.id, code: issued.code, voucherTypeName: issued.voucherTypeName, programName: issued.programName, discountKind: issued.discountKind, benefitSummary: issued.benefitSummary, orderRangeText: issued.orderRangeText, description: issued.description, effectiveStatus: issued.effectiveStatus, expiresAt: issued.expiresAt } : null,
     adminNote: (row.admin_note || '') as string,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString(),
@@ -536,10 +591,16 @@ export async function issueVoucher(input: Record<string, unknown>) {
     const snapshot = {
       id: vType.id,
       name: vType.name,
+      programName: vType.programName || '',
       codePrefix: vType.codePrefix,
+      discountKind: normalizeDiscountKind(vType.discountKind),
       benefitLabel: vType.benefitLabel,
       discountMin: vType.discountMin,
       discountMax: vType.discountMax,
+      percentMin: vType.percentMin ?? 0,
+      percentMax: vType.percentMax ?? 0,
+      maxDiscountAmount: vType.maxDiscountAmount ?? null,
+      comboBenefit: vType.comboBenefit || '',
       extraNote: vType.extraNote,
       minOrderAmount: vType.minOrderAmount,
       maxOrderAmount: vType.maxOrderAmount,
@@ -648,6 +709,17 @@ export async function lookupVouchers(query: Record<string, string> = {}) {
     code: v.code,
     voucherTypeId: v.voucherTypeId,
     voucherTypeName: v.voucherTypeName,
+    programName: v.programName,
+    discountKind: v.discountKind,
+    discountKindLabel: v.discountKindLabel,
+    discountMin: v.discountMin,
+    discountMax: v.discountMax,
+    percentMin: v.percentMin,
+    percentMax: v.percentMax,
+    maxDiscountAmount: v.maxDiscountAmount,
+    comboBenefit: v.comboBenefit,
+    extraNote: v.extraNote,
+    description: v.description,
     benefitSummary: v.benefitSummary,
     orderRangeText: v.orderRangeText,
     minOrderAmount: v.minOrderAmount,

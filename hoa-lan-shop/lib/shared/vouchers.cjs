@@ -22,6 +22,13 @@
     expired: 'Hết hiệu lực'
   };
 
+  const voucherDiscountKinds = {
+    fixed: 'Giảm trực tiếp (VNĐ)',
+    percent: 'Giảm theo phần trăm (%)',
+    combo: 'Ưu đãi combo / quà tặng'
+  };
+  const voucherDiscountKindOrder = ['fixed', 'percent', 'combo'];
+
   const defaultVoucherEventConfig = {
     brandName: 'Van Orchids',
     eyebrow: '',
@@ -179,11 +186,17 @@
     {
       id: 'vc_khoi_dong',
       name: 'Voucher Khởi động',
+      programName: 'Ưu đãi đơn đầu tiên',
       codePrefix: 'KD',
       customerGroups: ['individual'],
+      discountKind: 'fixed',
       benefitLabel: 'Giảm trực tiếp',
       discountMin: 80000,
       discountMax: 100000,
+      percentMin: 0,
+      percentMax: 0,
+      maxDiscountAmount: null,
+      comboBenefit: '',
       extraNote: 'Hoặc hỗ trợ phí giao hàng tối đa 50.000 đ',
       minOrderAmount: 1000000,
       maxOrderAmount: 1800000,
@@ -195,11 +208,17 @@
     {
       id: 'vc_khach_le',
       name: 'Voucher Khách lẻ và gia đình',
+      programName: 'Ưu đãi khách lẻ & gia đình',
       codePrefix: 'KL',
       customerGroups: ['individual'],
+      discountKind: 'fixed',
       benefitLabel: 'Giảm trực tiếp',
       discountMin: 150000,
       discountMax: 300000,
+      percentMin: 0,
+      percentMax: 0,
+      maxDiscountAmount: null,
+      comboBenefit: '',
       extraNote: '',
       minOrderAmount: 1500000,
       maxOrderAmount: 3000000,
@@ -211,11 +230,17 @@
     {
       id: 'vc_ctv_dai_ly',
       name: 'Voucher Cộng tác viên và đại lý nhỏ',
+      programName: 'Chiết khấu đối tác theo đợt',
       codePrefix: 'CTV',
       customerGroups: ['partner'],
+      discountKind: 'fixed',
       benefitLabel: 'Chiết khấu mỗi đợt',
       discountMin: 300000,
       discountMax: 1500000,
+      percentMin: 0,
+      percentMax: 0,
+      maxDiscountAmount: null,
+      comboBenefit: '',
       extraNote: 'Áp dụng cho mỗi đợt đặt hàng',
       minOrderAmount: 3000000,
       maxOrderAmount: 15000000,
@@ -227,11 +252,17 @@
     {
       id: 'vc_vip',
       name: 'Voucher Khách hàng VIP',
+      programName: 'Đặc quyền khách hàng VIP',
       codePrefix: 'VIP',
       customerGroups: ['individual', 'organization'],
+      discountKind: 'fixed',
       benefitLabel: 'Giảm trực tiếp',
       discountMin: 500000,
       discountMax: 1500000,
+      percentMin: 0,
+      percentMax: 0,
+      maxDiscountAmount: null,
+      comboBenefit: '',
       extraNote: '',
       minOrderAmount: 5000000,
       maxOrderAmount: 15000000,
@@ -243,11 +274,17 @@
     {
       id: 'vc_doanh_nghiep',
       name: 'Voucher Quà tặng doanh nghiệp',
+      programName: 'Ưu đãi quà tặng doanh nghiệp',
       codePrefix: 'DN',
       customerGroups: ['organization'],
+      discountKind: 'fixed',
       benefitLabel: 'Giảm trực tiếp',
       discountMin: 500000,
       discountMax: 10000000,
+      percentMin: 0,
+      percentMax: 0,
+      maxDiscountAmount: null,
+      comboBenefit: '',
       extraNote: '',
       minOrderAmount: 10000000,
       maxOrderAmount: 100000000,
@@ -270,12 +307,146 @@
     return fmtVnd(a) + ' – ' + fmtVnd(b) + ' đ';
   }
 
+  function fmtPercent(n) {
+    const v = Number(n) || 0;
+    return v.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '%';
+  }
+
+  function normalizeDiscountKind(raw) {
+    const k = String(raw || 'fixed').trim();
+    return Object.prototype.hasOwnProperty.call(voucherDiscountKinds, k) ? k : 'fixed';
+  }
+
   function formatBenefitSummary(type, override) {
     if (override && String(override).trim()) return String(override).trim();
-    const label = (type && type.benefitLabel) || 'Giảm trực tiếp';
-    const range = formatMoneyRange(type ? type.discountMin : null, type ? type.discountMax : null);
+    const kind = normalizeDiscountKind(type && type.discountKind);
+    const label = (type && type.benefitLabel) || (kind === 'percent' ? 'Giảm' : kind === 'combo' ? 'Ưu đãi combo' : 'Giảm trực tiếp');
     const extra = type && type.extraNote ? ' (' + type.extraNote + ')' : '';
+
+    if (kind === 'percent') {
+      const pMin = Number(type && type.percentMin != null ? type.percentMin : 0);
+      const pMax = Number(type && type.percentMax != null ? type.percentMax : pMin);
+      const pctText = pMin === pMax ? fmtPercent(pMin) : (fmtPercent(pMin) + ' – ' + fmtPercent(pMax));
+      const cap = type && type.maxDiscountAmount != null && Number(type.maxDiscountAmount) > 0
+        ? ' (tối đa ' + fmtVnd(type.maxDiscountAmount) + ' đ)'
+        : '';
+      return label + ' ' + pctText + cap + extra;
+    }
+
+    if (kind === 'combo') {
+      const comboText = type && type.comboBenefit ? String(type.comboBenefit).trim() : '';
+      const dMin = Number(type && type.discountMin != null ? type.discountMin : 0);
+      const dMax = Number(type && type.discountMax != null ? type.discountMax : dMin);
+      const cashPart = (dMin > 0 || dMax > 0) ? (' · Giảm thêm ' + formatMoneyRange(dMin, dMax)) : '';
+      if (comboText) return comboText + cashPart + extra;
+      if (dMin > 0 || dMax > 0) return label + ' ' + formatMoneyRange(dMin, dMax) + extra;
+      return label + extra;
+    }
+
+    const range = formatMoneyRange(type ? type.discountMin : null, type ? type.discountMax : null);
     return label + ' ' + range + extra;
+  }
+
+  function calculateVoucherDiscount(voucher, orderAmount, options) {
+    const v = voucher || {};
+    const opt = options && typeof options === 'object' ? options : {};
+    const status = v.effectiveStatus || effectiveVoucherStatus(v);
+    const assigned = !!(String(v.customerName || '').trim() && String(v.customerPhone || '').trim());
+    const isRangeOrder = orderAmount && typeof orderAmount === 'object';
+    const orderMin = Math.max(0, Math.round(Number(isRangeOrder ? orderAmount.min : orderAmount) || 0));
+    const orderMax = Math.max(orderMin, Math.round(Number(isRangeOrder ? (orderAmount.max ?? orderAmount.min) : orderAmount) || 0));
+    const minOrder = Math.max(0, Number(v.minOrderAmount || 0));
+    const maxOrder = v.maxOrderAmount == null ? null : Number(v.maxOrderAmount);
+    const kind = normalizeDiscountKind(v.discountKind);
+
+    const baseOut = {
+      eligible: false,
+      reason: '',
+      kind,
+      assigned,
+      status,
+      orderMin,
+      orderMax,
+      discountMin: 0,
+      discountMax: 0,
+      isRangeDiscount: false,
+      isGiftOnly: kind === 'combo' && !(Number(v.discountMin || 0) > 0 || Number(v.discountMax || 0) > 0),
+      finalMin: orderMin,
+      finalMax: orderMax
+    };
+
+    if (!assigned) {
+      return { ...baseOut, reason: 'Voucher chưa được gán thông tin người mua, không thể áp dụng.' };
+    }
+    if (status === 'used') {
+      return { ...baseOut, reason: 'Mã voucher này đã được sử dụng.' };
+    }
+    if (status !== 'unused') {
+      return { ...baseOut, reason: 'Mã voucher này đã hết hiệu lực.' };
+    }
+    if (orderMax <= 0) {
+      return { ...baseOut, reason: 'Chọn sản phẩm để tính mức giảm theo voucher.' };
+    }
+    if (minOrder > 0 && orderMax < minOrder) {
+      return {
+        ...baseOut,
+        reason: 'Chưa đạt đơn tối thiểu ' + fmtVnd(minOrder) + ' đ (còn thiếu ' + fmtVnd(minOrder - orderMax) + ' đ).'
+      };
+    }
+    if (maxOrder != null && maxOrder > 0 && orderMin > maxOrder) {
+      return {
+        ...baseOut,
+        reason: 'Giá trị đơn vượt khung tối đa ' + fmtVnd(maxOrder) + ' đ của hạng voucher này.'
+      };
+    }
+
+    let discMin = 0;
+    let discMax = 0;
+    const cap = v.maxDiscountAmount != null && Number(v.maxDiscountAmount) > 0 ? Number(v.maxDiscountAmount) : null;
+    const chosenDiscount = opt.chosenDiscount != null && opt.chosenDiscount !== '' && Number.isFinite(Number(opt.chosenDiscount))
+      ? Math.max(0, Math.round(Number(opt.chosenDiscount)))
+      : null;
+    const chosenPercent = opt.chosenPercent != null && opt.chosenPercent !== '' && Number.isFinite(Number(opt.chosenPercent))
+      ? Math.max(0, Math.min(100, Number(opt.chosenPercent)))
+      : null;
+
+    if (chosenDiscount != null) {
+      discMin = Math.min(chosenDiscount, orderMax);
+      discMax = discMin;
+    } else if (kind === 'percent') {
+      const pMin = chosenPercent != null ? chosenPercent : Math.max(0, Math.min(100, Number(v.percentMin || 0)));
+      const pMax = chosenPercent != null ? chosenPercent : Math.max(pMin, Math.min(100, Number(v.percentMax != null ? v.percentMax : pMin)));
+      let rMin = Math.round((orderMin * pMin) / 100);
+      let rMax = Math.round((orderMax * pMax) / 100);
+      if (cap != null) {
+        rMin = Math.min(rMin, cap);
+        rMax = Math.min(rMax, cap);
+      }
+      discMin = Math.min(rMin, orderMin);
+      discMax = Math.min(rMax, orderMax);
+      if (discMax < discMin) discMax = discMin;
+    } else {
+      const vMin = Math.max(0, Math.round(Number(v.discountMin || 0)));
+      const vMax = Math.max(vMin, Math.round(Number(v.discountMax != null ? v.discountMax : vMin)));
+      discMin = Math.min(vMin, orderMax);
+      discMax = Math.min(vMax, orderMax);
+    }
+
+    const finalMin = Math.max(0, orderMin - discMax);
+    const finalMax = Math.max(0, orderMax - discMin);
+    const isGiftOnly = kind === 'combo' && discMin === 0 && discMax === 0;
+
+    return {
+      ...baseOut,
+      eligible: true,
+      reason: isGiftOnly ? ('Áp dụng ưu đãi combo / quà tặng: ' + (v.comboBenefit || v.benefitSummary || '')) : '',
+      discountMin: discMin,
+      discountMax: discMax,
+      isRangeDiscount: discMin !== discMax,
+      isGiftOnly,
+      finalMin: Math.min(finalMin, finalMax),
+      finalMax: Math.max(finalMin, finalMax)
+    };
   }
 
   function formatOrderRange(minOrderAmount, maxOrderAmount) {
@@ -520,14 +691,18 @@
     voucherCustomerGroupOrder,
     voucherRegistrationStatuses,
     voucherIssuedStatuses,
+    voucherDiscountKinds,
+    voucherDiscountKindOrder,
     defaultVoucherEventConfig,
     normalizeVoucherEventConfig,
     voucherBudgetPresets,
     defaultVoucherTypes,
+    normalizeDiscountKind,
     formatMoneyRange,
     formatBudgetRange,
     formatBenefitSummary,
     formatOrderRange,
+    calculateVoucherDiscount,
     effectiveVoucherStatus,
     normalizeSearchText,
     normalizeDigits,

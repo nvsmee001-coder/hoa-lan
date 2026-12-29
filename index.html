@@ -40,14 +40,37 @@ button,input,select,textarea{font:inherit;color:inherit}
 .vl-status.used{background:#eef1f4;color:#4a5b6a;background:light-dark(#eef1f4,#25323b);color:light-dark(#4a5b6a,#b4c6d4)}
 .vl-status.expired{background:#fbeee9;color:#9a3723;background:light-dark(#fbeee9,#3d221d);color:light-dark(#9a3723,#f2a799)}
 .vl-benefit{font-size:15px;font-weight:700;color:var(--ink);line-height:1.4}
+.vl-prog{font-size:13px;font-weight:600;color:var(--accent);margin-top:2px}
+.vl-kind{display:inline-block;font-size:12px;font-weight:600;color:var(--mute);margin-bottom:2px}
 .vl-cond{font-size:13px;color:var(--mute);line-height:1.45}
+.vl-desc{font-size:13px;color:var(--ink);opacity:.86;line-height:1.45;margin-top:4px}
 .vl-info{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px;font-size:14px}
 .vl-info-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .vl-info-row span{color:var(--mute);font-size:13px;flex-shrink:0}
 .vl-info-row strong,.vl-info-row a{text-align:right;overflow-wrap:anywhere;color:var(--ink);font-weight:600;text-decoration:none}
 .vl-info-row a{color:var(--accent)}
-.vl-card-foot{border-top:1px solid var(--line);padding-top:10px;display:flex;justify-content:flex-end;gap:8px}
+.vl-card-foot{border-top:1px solid var(--line);padding-top:10px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .vl-card-foot .btn{min-height:38px;padding:0 13px;font-size:13px}
+.pbox-sub{font-size:13px;color:#d9eff2;margin:-6px 0 10px;line-height:1.4}
+.vapply{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.vapply-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vapply-head strong{font-size:14px;color:var(--ink)}
+.vapply-row{display:flex;gap:6px}
+.vapply-row .f-in{height:40px;font-size:14px;flex:1 1 auto}
+.vapply-row .btn{min-height:40px;padding:0 12px;font-size:13px}
+.vapply-matches{display:grid;gap:6px;max-height:210px;overflow-y:auto}
+.vapply-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:13px}
+.vapply-item b{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--accent)}
+.vapply-item small{display:block;color:var(--mute);line-height:1.35}
+.vapply-item .btn{min-height:34px;padding:0 10px;font-size:12px;flex:none}
+.vapply-active{background:var(--soft);border-radius:12px;padding:10px 12px;display:grid;gap:5px;font-size:13px}
+.vapply-code-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.vapply-code-line b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;color:var(--accent)}
+.vapply-live{font-size:13px;font-weight:600;color:var(--accent);line-height:1.4}
+.vapply-live.bad{color:light-dark(#9a3723,#f2a799)}
+.vapply-custom{display:flex;align-items:center;gap:8px;margin-top:4px}
+.vapply-custom input{height:36px;font-size:14px;max-width:160px}
+.vapply-note{font-size:12px;color:var(--mute);line-height:1.4}
 .vl-empty{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:28px 18px;text-align:center;color:var(--mute);font-size:14px;line-height:1.6}
 @media(max-width:760px){
  .vl-search-row{flex-wrap:wrap}.vl-search-row .f-in{flex:1 1 100%}.vl-search-row .btn{flex:1 1 auto;min-height:44px}
@@ -259,8 +282,9 @@ html{scroll-padding-top:76px}
 </style>
 <aside class="slip" id="slip">
   <div class="pbox">
-    <span class="lbl">Giá bán</span>
+    <span class="lbl" id="sellLbl">Giá bán</span>
     <div class="big" id="sell">0</div>
+    <div class="pbox-sub" id="sellVoucherNote" hidden></div>
     <div class="pm"><div>Giá vốn<b id="cost">0</b></div><div>Tiền lãi <span id="pmg"></span><b id="profit">0</b></div></div>
   </div>
   <div class="bars" id="bars"></div>
@@ -270,6 +294,7 @@ html{scroll-padding-top:76px}
       <span class="sm">Áp dụng theo bảng giá chung</span></div>
     <p class="sm" id="roundLabel"></p>
     <details class="formula"><summary>Cách tính giá này</summary><p id="formula"></p><p>Cộng tiền hoa, công cắm, chậu, trang trí và gỗ lũa; nhân với tỷ lệ cộng trên vốn rồi làm tròn lên. Chênh lệch chưa trừ các chi phí ngoài danh sách.</p></details>
+    <div class="vapply" id="voucherApplyBox"></div>
     <div class="two"><label>Khách hàng<input class="f-in" id="cus" placeholder="Tên khách" maxlength="150"></label><label>Tên mẫu chậu<input class="f-in" id="qn" placeholder="VD: Hồ điệp 5 cây" maxlength="150"></label></div>
     <label>Ghi chú<textarea class="f-in" id="nt" rows="2" maxlength="2000"></textarea></label>
   </div>
@@ -383,14 +408,14 @@ html{scroll-padding-top:76px}
 <div id="toast" role="status" hidden><span id="tmsg"></span><button id="tact" hidden></button></div>
 <div id="mbar" hidden><button id="mGo" aria-label="Xem phiếu giá"><span>Giá bán</span><b id="mSell">0</b></button><button class="btn" id="mXl">Excel</button><button class="btn" id="mSave">Lưu</button></div>
 
-<script src="images.js?v=20261229b" defer></script>
-<script src="selection-guidance.js?v=20261229b" defer></script>
-<script src="recipe-price.js?v=20261229b" defer></script>
-<script src="pricing-tables.js?v=20261229b" defer></script>
-<script src="product-selling.js?v=20261229b" defer></script>
-<script src="pricing.js?v=20261229b" defer></script>
-<script src="excel-export.js?v=20261229b" defer></script>
-<script src="vouchers.js?v=20261229b" defer></script>
-<script src="app.js?v=20261229b" defer></script>
+<script src="images.js?v=20261229c" defer></script>
+<script src="selection-guidance.js?v=20261229c" defer></script>
+<script src="recipe-price.js?v=20261229c" defer></script>
+<script src="pricing-tables.js?v=20261229c" defer></script>
+<script src="product-selling.js?v=20261229c" defer></script>
+<script src="pricing.js?v=20261229c" defer></script>
+<script src="excel-export.js?v=20261229c" defer></script>
+<script src="vouchers.js?v=20261229c" defer></script>
+<script src="app.js?v=20261229c" defer></script>
 </body>
 </html>

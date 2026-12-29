@@ -25,6 +25,13 @@ function writeConfiguredQuote(ws,q){
  ws.getRow(row++).values=['','Công hoàn thiện',c.laborMode==='goi'?'gói':'cành',c.laborQuantity??c.congQty,Math.round((c.laborUnitPrice??q.cong.price)*(1+q.markup/100)),Math.round(c.sub.cong*(1+q.markup/100)),c.allFlowersIncludeLabor?'Đã gồm trong giá hoa':'Đã cộng tỷ lệ',''];
  const cost=row++;ws.getRow(cost).values=['','Giá vốn',null,null,null,c.costKnown===false?'Chưa đủ giá vốn':c.cost];
  const sell=row++;ws.getRow(sell).values=['','GIÁ BÁN HOÀN THIỆN',null,null,null,c.sell,c.isRange?'Đến '+Math.round(c.sellMax).toLocaleString('vi-VN')+' đ'+(c.hasQuoteOnly?' + báo giá riêng':''):(c.hasQuoteOnly?'+ báo giá riêng':'')];ws.getRow(sell).font={bold:true,size:13};
+ if(q.voucher){
+  const v=q.voucher;
+  ws.getRow(row++).values=['','Voucher áp dụng: '+v.code+' (Khách: '+(v.customerName||'')+')',null,null,null,v.isGiftOnly?0:-Math.round(v.discountMin||0),v.isGiftOnly?(v.comboBenefit||v.benefitSummary):(v.discountMin!==v.discountMax?'Giảm đến '+Math.round(v.discountMax).toLocaleString('vi-VN')+' đ':(v.benefitSummary||''))];
+  if(!v.isGiftOnly){
+   const afterR=row++;ws.getRow(afterR).values=['','THÀNH TIỀN SAU VOUCHER',null,null,null,Math.round(v.finalSellMin??c.sell),v.finalSellMin!==v.finalSellMax?'Đến '+Math.round(v.finalSellMax).toLocaleString('vi-VN')+' đ':''];ws.getRow(afterR).font={bold:true,size:13,color:{argb:GRN}};
+  }
+ }
  const profit=row++;ws.getRow(profit).values=['','Lợi nhuận',null,null,null,c.costKnown===false?'Chưa đủ giá vốn':c.profit,c.costKnown!==false&&c.isRange?'Đến '+Math.round(c.profitMax).toLocaleString('vi-VN')+' đ':''];
  ws.getRow(row++).values=['','Giá tổng đã áp dụng công, quy tắc giá mẫu và bước làm tròn của cửa hàng.'];if(q.note)ws.getRow(row).values=['','Ghi chú: '+q.note];for(let r=6;r<=row;r++){ws.getCell('E'+r).numFmt='#,##0';ws.getCell('F'+r).numFmt='#,##0';ws.getCell('D'+r).numFmt='0.######';}ws.views=[{state:'frozen',ySplit:5}];
  return {cost:'F'+cost,sell:'F'+sell,profit:'F'+profit,c};
@@ -64,6 +71,15 @@ function writeQuote(ws,qq){
  const rawR=put('Giá bán trước làm tròn = ROUND(Giá vốn × (1 + Tỷ lệ LN), 0)',{formula:`ROUND(G${costR}*(1+G${pctR}),0)`,result:c.raw},'#,##0');
  const stR=put('Làm tròn lên bội số (0 = không làm tròn)',+q2.round||0,'#,##0',{fill:YEL});
  const sellR=put('GIÁ BÁN',{formula:`IF(G${stR}>0,CEILING(G${rawR},G${stR}),G${rawR})`,result:c.sell},'#,##0',{b:1,s:13,fill:fill('FFE8F2F4'),col:'FF276B75'});
+ if(q2.voucher){
+  const v=q2.voucher;
+  if(v.isGiftOnly){
+   put('Voucher áp dụng ('+v.code+' · '+(v.customerName||'')+')',v.comboBenefit||v.benefitSummary,'@',{b:1});
+  }else{
+   put('Giảm theo voucher '+v.code+' (Khách: '+(v.customerName||'')+')',-Math.round(v.discountMin||0),'#,##0',{b:1});
+   put('THÀNH TIỀN SAU VOUCHER',Math.round(v.finalSellMin??c.sell),'#,##0',{b:1,s:13,fill:fill('FFEAF3EC'),col:GRN});
+  }
+ }
  const pfR=put('Lợi nhuận = Giá bán − Giá vốn',{formula:`G${sellR}-G${costR}`,result:c.profit},'#,##0',{b:1});
  put('Biên lợi nhuận trên giá bán',{formula:`IF(G${sellR}=0,0,G${pfR}/G${sellR})`,result:c.sell?c.profit/c.sell:0},'0.0%');
  r++;ws.mergeCells(r,1,r,8);const n=ws.getCell(`A${r}`);n.value='Ô nền vàng là ô nhập liệu: sửa số lượng, đơn giá, tỷ lệ lợi nhuận hoặc bước làm tròn thì toàn bộ thành tiền, giá vốn và giá bán tự tính lại.';n.font={italic:true,color:{argb:'FF5A685F'}};n.alignment={wrapText:true};ws.getRow(r).height=32;
