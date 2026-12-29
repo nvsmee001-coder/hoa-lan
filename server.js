@@ -86,8 +86,11 @@ async function createApp({dataDir = process.env.DATA_DIR || path.join(__dirname,
           if (storage?.lookupVouchers) return json(res,200,await storage.lookupVouchers({q:qParam,status:statusParam}));
           let list=[];try{list=JSON.parse(await fs.readFile(path.join(dataDir,'vouchers.json'),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
           const normalized=(Array.isArray(list)?list:[]).map(v=>({...v,effectiveStatus:Vouchers.effectiveVoucherStatus(v)}));
-          const items=normalized.filter(v=>Vouchers.matchesVoucherLookup(v,qParam,statusParam)).slice(0,100);
-          return json(res,200,{items,total:items.length,counts:{all:normalized.length,unused:normalized.filter(v=>v.effectiveStatus==='unused').length,used:normalized.filter(v=>v.effectiveStatus==='used').length,expired:normalized.filter(v=>v.effectiveStatus==='expired').length}});
+          const counts={all:normalized.length,unused:normalized.filter(v=>v.effectiveStatus==='unused').length,used:normalized.filter(v=>v.effectiveStatus==='used').length,expired:normalized.filter(v=>v.effectiveStatus==='expired').length};
+          if(!Vouchers.hasValidLookupQuery(qParam))return json(res,200,{items:[],total:0,queryRequired:true,minQueryLength:3,counts});
+          const matched=normalized.filter(v=>Vouchers.matchesVoucherLookup(v,qParam,statusParam));
+          const items=matched.slice(0,25);
+          return json(res,200,{items,total:matched.length,truncated:matched.length>items.length,queryRequired:false,minQueryLength:3,counts});
         }
         const publicContent=/^\/api\/(guides|templates)$/.exec(route);
         if(req.method==='GET'&&publicContent)return json(res,200,await(await contentStore(publicContent[1])).get());

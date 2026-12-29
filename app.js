@@ -9,7 +9,7 @@ const fmtRange=(a,b)=>a==null&&b==null?'Liên hệ báo giá':a===b||b==null?fmt
 const PT=window.LanPricingTables;
 const V=window.LanVouchers;
 const quickState={wMode:'preorder',wRegular:20,wYellow:0,pBranches:7,pTier:'medium',pWood:false,pDecor:false};
-const voucherState={q:'',status:'all',loading:false,loaded:false,error:'',items:[],counts:{all:0,unused:0,used:0,expired:0},timer:null};
+const voucherState={q:'',status:'all',loading:false,loaded:false,queryRequired:true,truncated:false,total:0,error:'',items:[],counts:{all:0,unused:0,used:0,expired:0},timer:null};
 const fmtD=t=>new Date(t).toLocaleString('vi-VN');
 const clone=o=>JSON.parse(JSON.stringify(o));
 const SV='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -258,13 +258,19 @@ function renderVoucherResults(){
   if(voucherState.loading){meta.textContent='Đang tra cứu voucher…';if(!voucherState.loaded)box.innerHTML='<p class="hint">Đang tải dữ liệu voucher từ máy chủ…</p>';return;}
   if(voucherState.error){meta.textContent='Chưa tra cứu được';box.innerHTML=`<p class="hint error" role="alert">${esc(voucherState.error)}</p>`;return;}
   const statusLabels=(V&&V.voucherIssuedStatuses)||{unused:'Chưa sử dụng',used:'Đã sử dụng',expired:'Hết hiệu lực'};
-  const groupLabels=(V&&V.voucherCustomerGroups)||{individual:'Cá nhân',organization:'Tập thể – Doanh nghiệp',partner:'Đối tác / đại lý nhỏ'};
-  meta.textContent=voucherState.q.trim()?`Tìm thấy ${voucherState.items.length} voucher khớp “${voucherState.q.trim()}”`:`Hiển thị ${voucherState.items.length} voucher`;
-  if(!voucherState.items.length){
-    box.innerHTML=`<div class="vl-empty">${voucherState.q.trim()?'Không tìm thấy mã voucher khớp với từ khóa vừa nhập. Hãy kiểm tra lại mã, số điện thoại hoặc bỏ bộ lọc tình trạng.':'Chưa có mã voucher nào trong nhóm tình trạng này.'}</div>`;
+  if(voucherState.queryRequired){
+    meta.textContent='Hệ thống hiện có '+(c.all||0)+' mã voucher ('+(c.unused||0)+' chưa sử dụng)';
+    box.innerHTML=`<div class="vl-empty">${voucherState.q.trim()?'Nhập ít nhất 3 ký tự mã voucher, tên khách hoặc 3 chữ số điện thoại để tra cứu.':'Nhập mã voucher, tên khách hàng hoặc số điện thoại vào ô trên để kiểm tra tình trạng sử dụng.'}</div>`;
     return;
   }
-  box.innerHTML=`<div class="vl-grid">${voucherState.items.map(v=>{
+  meta.textContent=voucherState.truncated
+    ? `Hiển thị ${voucherState.items.length} / ${voucherState.total} voucher khớp “${voucherState.q.trim()}” — nhập thêm ký tự để lọc chính xác hơn`
+    : `Tìm thấy ${voucherState.items.length} voucher khớp “${voucherState.q.trim()}”`;
+  if(!voucherState.items.length){
+    box.innerHTML=`<div class="vl-empty">Không tìm thấy mã voucher khớp với “${esc(voucherState.q.trim())}”. Hãy kiểm tra lại mã, số điện thoại hoặc chọn bộ lọc “Tất cả”.</div>`;
+    return;
+  }
+  box.innerHTML=`<div class="vl-grid">${voucherState.items.map((v,idx)=>{
     const tel=(v.customerPhone||'').replace(/[^\d+]/g,'');
     return `<article class="vl-card">
       <div class="vl-card-head">
@@ -282,6 +288,7 @@ function renderVoucherResults(){
         <div class="vl-info-row"><span>Hạn sử dụng</span><strong>${esc(fmtVoucherDate(v.expiresAt))}</strong></div>
         ${v.usedAt?`<div class="vl-info-row"><span>Đã sử dụng lúc</span><strong>${esc(fmtD(v.usedAt))}${v.usedOrderCode?' · '+esc(v.usedOrderCode):''}</strong></div>`:''}
       </div>
+      <div class="vl-card-foot"><button type="button" class="btn" data-copy-voucher="${idx}">Copy thông tin mã</button></div>
     </article>`;
   }).join('')}</div>`;
 }
@@ -294,6 +301,9 @@ async function loadVouchers(){
     const data=await api('/api/vouchers/lookup?'+sp.toString());
     voucherState.items=Array.isArray(data.items)?data.items:[];
     voucherState.counts=data.counts||{all:voucherState.items.length,unused:0,used:0,expired:0};
+    voucherState.queryRequired=!!data.queryRequired;
+    voucherState.truncated=!!data.truncated;
+    voucherState.total=Number(data.total||voucherState.items.length);
     voucherState.loaded=true;
   }catch(e){voucherState.error=e.message;}
   finally{voucherState.loading=false;renderVoucherResults();}
@@ -386,6 +396,7 @@ document.addEventListener('click',async e=>{
   if(b.dataset.vstatus){voucherState.status=b.dataset.vstatus;loadVouchers();return;}
   if(b.id==='voucherRefresh'){loadVouchers();return;}
   if(b.id==='voucherClear'){voucherState.q='';if($('#voucherQuery'))$('#voucherQuery').value='';loadVouchers();return;}
+  if(b.dataset.copyVoucher!==undefined){const v=voucherState.items[Number(b.dataset.copyVoucher)];if(!v)return;const labels=(V&&V.voucherIssuedStatuses)||{unused:'Chưa sử dụng',used:'Đã sử dụng',expired:'Hết hiệu lực'};const text=`Voucher: ${v.code} (${labels[v.effectiveStatus]||v.effectiveStatus})\nKhách: ${v.customerName} · ${v.customerPhone}${v.customerOrg?' · '+v.customerOrg:''}\nƯu đãi: ${v.benefitSummary} (${v.orderRangeText})`;navigator.clipboard?.writeText(text).then(()=>toast('Đã sao chép thông tin voucher để dán vào đơn / báo admin.'),()=>toast('Không sao chép tự động được; hãy chọn tay.'));return;}
   if(b.id==='copyWholesale'&&PT&&catalog){const w=PT.normalizeWholesale(catalog.settings?.wholesale),c=PT.calculateWholesale({mode:quickState.wMode,regularQty:quickState.wRegular,yellowQty:quickState.wYellow},w);const text=`Báo giá sỉ hoa lan (${c.mode==='preorder'?'Đặt trước':'Tại cửa hàng'}):\n- Tổng: ${c.totalQty} cành (${c.regularQty} cành các màu, ${c.yellowQty} cành vàng)\n- Tiền hàng dự kiến: ${fmtRange(c.totalMin,c.totalMax)}${c.depositMin!=null?'\n- Đặt cọc ('+c.depositPercent+'%): '+fmtRange(c.depositMin,c.depositMax):''}\n(Chưa gồm chậu, trang trí và phí vận chuyển)`;navigator.clipboard?.writeText(text).then(()=>toast('Đã sao chép báo giá sỉ để gửi khách.'),()=>toast('Không sao chép tự động được; hãy chọn tay.'));return;}
   if(b.id==='copyQuickPot'&&PT&&catalog){const qe=PT.normalizeQuickEstimate(catalog.settings?.quickEstimate),c=PT.calculateQuickPot({branches:quickState.pBranches,potTier:quickState.pTier,includeWood:quickState.pWood,includeDecorCombo:quickState.pDecor},qe);const text=`Báo giá ước tính chậu hoa lan:\n- ${c.branches} cành hoa lên chậu: ${fmtRange(c.flowerMin,c.flowerMax)}\n- ${PT.potTiers[quickState.pTier]}: ${fmtRange(c.potMin,c.potMax)}${quickState.pWood?'\n- Lũa (1 khúc): '+fmtRange(c.woodMin,c.woodMax):''}${quickState.pDecor?'\n- Combo trang trí: '+fmtRange(c.decorMin,c.decorMax):''}\n=> Tổng ước tính: ${fmtRange(c.totalMin,c.totalMax)} (chưa gồm phí vận chuyển, chốt theo thực tế)`;navigator.clipboard?.writeText(text).then(()=>toast('Đã sao chép báo giá ước tính để gửi khách.'),()=>toast('Không sao chép tự động được; hãy chọn tay.'));return;}
   if(b.dataset.st||b.hasAttribute('data-remove')){

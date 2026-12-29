@@ -133,6 +133,11 @@ async function open():Promise<Database>{
      for(const vt of defaultVoucherTypes)await c.query('INSERT INTO voucher_types(id,data) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING',[vt.id,JSON.stringify(vt)]);
      await c.query('INSERT INTO migrations(version) VALUES(10)');
    }
+   if(!(await c.query('SELECT version FROM migrations WHERE version=11')).rows.length){
+     await c.query('ALTER TABLE voucher_registrations ADD COLUMN IF NOT EXISTS desired_min_amount bigint');
+     await c.query('ALTER TABLE voucher_registrations ADD COLUMN IF NOT EXISTS desired_max_amount bigint');
+     await c.query('INSERT INTO migrations(version) VALUES(11)');
+   }
  });}catch(e){await db.close();throw e;}return db;
 }
 export function database(){if(!global.shopDatabase)global.shopDatabase=open().catch(e=>{global.shopDatabase=undefined;throw e;});return global.shopDatabase;}

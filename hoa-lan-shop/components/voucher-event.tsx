@@ -5,7 +5,7 @@ import {Check,CheckCircle2,Flower2,LoaderCircle,Store} from 'lucide-react';
 import {api,money,requestId} from '@/lib/client';
 import {phonePattern} from '@/lib/contact-validation';
 import {ContactActions} from './contact-actions';
-import type {VoucherEventConfig,VoucherShowcaseTier} from '@/lib/shared/vouchers.cjs';
+import {findNearestBudgetTier,type VoucherEventConfig,type VoucherShowcaseTier} from '@/lib/shared/vouchers.cjs';
 import './customer-journey.css';
 import './voucher-event.css';
 
@@ -57,9 +57,17 @@ export function VoucherEventClient({
 
   const selectedTier:VoucherShowcaseTier|null=eventConfig.tiers.find(t=>t.id===selectedTierId)||null;
   const customAmount=parseAmountInput(customAmountInput);
+  const nearestMatch=customAmount!=null&&customAmount>0?findNearestBudgetTier(eventConfig.tiers,customAmount):null;
   const effectiveAmount=customAmount!=null?customAmount:(selectedTier?selectedTier.amount:null);
+  const effectiveMinAmount=customAmount!=null?customAmount:(selectedTier?selectedTier.minAmount:null);
+  const effectiveMaxAmount=customAmount!=null?customAmount:(selectedTier?selectedTier.maxAmount:null);
   const effectiveLabel=customAmount!=null
-    ? money(customAmount)
+    ? (nearestMatch?money(customAmount)+' · Gần tầm '+nearestMatch.tier.priceLabel:money(customAmount))
+    : selectedTier
+      ? selectedTier.priceLabel+' · '+selectedTier.title
+      : '';
+  const submitBudgetLabel=customAmount!=null
+    ? (nearestMatch?(nearestMatch.exact?'Thuộc tầm ':'Gần tầm ')+nearestMatch.tier.priceLabel+' · '+nearestMatch.tier.title:'')
     : selectedTier
       ? selectedTier.priceLabel+' · '+selectedTier.title
       : '';
@@ -87,7 +95,9 @@ export function VoucherEventClient({
         organization:organization.trim(),
         email:email.trim(),
         desiredAmount:effectiveAmount,
-        budgetLabel:effectiveLabel,
+        desiredMinAmount:effectiveMinAmount,
+        desiredMaxAmount:effectiveMaxAmount,
+        budgetLabel:submitBudgetLabel,
         note:note.trim(),
         sourceChannel:sourceChannel||'direct',
         sourceVoucherTypeId:sourceVoucherTypeId||''
@@ -112,6 +122,8 @@ export function VoucherEventClient({
   function resetForm(){
     idemKey.current=requestId();
     setSubmitted(null);
+    setSelectedTierId('');
+    setCustomAmountInput('');
     setName('');
     setPhone('');
     setOrganization('');
@@ -173,24 +185,18 @@ export function VoucherEventClient({
                 <CheckCircle2 className="vo-success-icon" size={28}/>
                 <div>
                   <h2>Đã nhận đăng ký nhận voucher</h2>
-                  <p>Cửa hàng sẽ duyệt thông tin và gửi mã voucher riêng qua Zalo hoặc số điện thoại bạn vừa đăng ký.</p>
+                  <p>Cửa hàng sẽ duyệt thông tin và gửi <strong>mã voucher riêng (bắt đầu bằng VO-…)</strong> trực tiếp qua Zalo hoặc số <strong>{submitted.phone}</strong> của bạn.</p>
                 </div>
               </div>
-              <div className="vo-code-line">
-                <div>
-                  <small>Mã hồ sơ đăng ký</small>
-                  <strong>{submitted.code}</strong>
-                </div>
-                <span className="vo-code-status">Đang chờ cửa hàng cấp mã</span>
-              </div>
-              <dl className="vo-dl">
+              <dl className="vo-dl vo-dl-bordered">
                 <div><dt>Người liên hệ</dt><dd>{submitted.name}</dd></div>
                 <div><dt>Số điện thoại / Zalo</dt><dd>{submitted.phone}</dd></div>
                 {submitted.organization&&<div><dt>Đơn vị / công ty</dt><dd>{submitted.organization}</dd></div>}
                 {submitted.email&&<div><dt>Email</dt><dd>{submitted.email}</dd></div>}
                 <div><dt>Mốc nhu cầu</dt><dd>{submitted.budgetLabel||(submitted.desiredAmount!=null?money(submitted.desiredAmount):'—')}</dd></div>
+                <div><dt>Số tiếp nhận hồ sơ</dt><dd className="vo-ref-code">{submitted.code} (chưa phải mã voucher)</dd></div>
               </dl>
-              <ContactActions shop={shop} code={submitted.code} compact/>
+              <ContactActions shop={shop} compact/>
               <div className="vo-success-actions">
                 <a className="vo-btn-primary" href="/">Xem bộ sưu tập chậu lan</a>
                 <button type="button" className="vo-btn-secondary" onClick={resetForm}>Đăng ký thêm</button>
@@ -206,13 +212,14 @@ export function VoucherEventClient({
                 <div className={'vo-tier-grid density-'+tierDensity+(isOddGrid?' odd-last':'')} role="radiogroup" aria-label="Mốc ngân sách dự kiến">
                   {eventConfig.tiers.map(tier=>{
                     const isSelected=selectedTierId===tier.id&&customAmount==null;
+                    const isNearest=!isSelected&&nearestMatch?.tier.id===tier.id;
                     return (
                       <button
                         key={tier.id}
                         type="button"
                         role="radio"
                         aria-checked={isSelected}
-                        className={'vo-tier-tile'+(isSelected?' selected':'')}
+                        className={'vo-tier-tile'+(isSelected?' selected':'')+(isNearest?' nearest':'')}
                         onClick={()=>selectTier(tier)}
                       >
                         <TierBackground src={tier.img} alt={tier.title}/>
@@ -244,7 +251,12 @@ export function VoucherEventClient({
                       }}
                     />
                   </label>
-                  {customAmount!=null&&<span className="vo-amount-preview">Đã nhập: {money(customAmount)}</span>}
+                  {customAmount!=null&&(
+                    <span className="vo-amount-preview">
+                      Đã nhập: {money(customAmount)}
+                      {nearestMatch&&` · ${nearestMatch.exact?'Thuộc tầm':'Gần nhất với tầm'} ${nearestMatch.tier.priceLabel} (${nearestMatch.tier.title})`}
+                    </span>
+                  )}
                 </div>
               </section>
 

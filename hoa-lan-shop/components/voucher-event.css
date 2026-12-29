@@ -217,6 +217,10 @@
   border-color:#b8955c;
   box-shadow:0 0 0 2px #f9faf6,0 0 0 4px #1f4631,0 12px 28px #152c1e30;
 }
+.vo-tier-tile.nearest{
+  border-color:#c6a46c;
+  box-shadow:0 0 0 2px #f9faf6cc,0 8px 20px #152c1e22;
+}
 .vo-tier-bg{
   position:absolute;
   inset:0;
@@ -434,6 +438,16 @@ textarea.vo-input{min-height:72px;resize:vertical}
   display:grid;
   gap:9px;
   font-size:14px;
+}
+.vo-dl-bordered{
+  padding:14px 0;
+  border-top:1px solid #26483324;
+  border-bottom:1px solid #26483324;
+}
+.vo-ref-code{
+  font-size:12.5px;
+  font-weight:500!important;
+  color:#5c7060!important;
 }
 .vo-dl>div{display:flex;justify-content:space-between;gap:14px}
 .vo-dl dt{color:#566c5c;flex-shrink:0}

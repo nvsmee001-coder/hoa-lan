@@ -17,10 +17,28 @@
 .voucher-code-hero small{display:block;font-size:12px;color:#5c725b;margin-top:2px}
 .voucher-code-actions{display:flex;gap:8px;flex-wrap:wrap}
 
-.voucher-suggest-box{background:#eef6e8;border:1px solid #cfe0c4;border-radius:10px;padding:13px 14px;margin:14px 0 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.voucher-suggest-box{background:#eef6e8;border:1px solid #cfe0c4;border-radius:10px;padding:13px 14px;margin:14px 0 16px;display:grid;gap:10px}
 .voucher-suggest-box small{display:block;font-size:11px;font-weight:600;color:#46694a;margin-bottom:2px}
 .voucher-suggest-box strong{display:block;font-size:14px;color:#1f432f}
 .voucher-suggest-box span{display:block;font-size:12px;color:#49624c;margin-top:2px}
+.voucher-suggest-chips{display:flex;flex-wrap:wrap;gap:7px}
+.voucher-suggest-chip{min-height:36px;padding:6px 11px;border-radius:8px;border:1px solid #bfd4b4;background:#fff;color:#274a35;font-size:12px;font-weight:500;cursor:pointer;text-align:left}
+.voucher-suggest-chip.active{background:#315d47;border-color:#315d47;color:#fff}
+
+.voucher-dup-alert{background:#fef7e6;border:1px solid #ebd29b;border-radius:10px;padding:11px 13px;margin:0 0 14px;display:flex;align-items:flex-start;gap:9px;color:#7a4f0a;font-size:12.5px;line-height:1.55}
+.voucher-dup-alert strong{display:block;color:#623d04;margin-bottom:2px}
+
+.voucher-expired-hint{margin:4px 0 0;font-size:12px;color:#993824;line-height:1.5}
+
+.voucher-quick-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid #e6ede0}
+
+.voucher-qr-preview-row{display:grid;grid-template-columns:136px minmax(0,1fr);gap:14px;align-items:center}
+.voucher-qr-img-wrap{width:136px;height:136px;background:#fff;border:1px solid #d7e2cf;border-radius:10px;padding:8px;display:grid;place-items:center}
+.voucher-qr-img-wrap img{width:100%;height:100%;display:block}
+.voucher-qr-downloads{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+@media(max-width:640px){
+ .voucher-qr-preview-row{grid-template-columns:1fr}
+}
 
 .voucher-detail-dl{margin:0 0 16px;display:grid;gap:8px;padding:12px 14px;border-radius:10px;background:#fafcf8;border:1px solid #e4ecde;font-size:13px}
 .voucher-detail-dl>div{display:flex;justify-content:space-between;gap:12px}

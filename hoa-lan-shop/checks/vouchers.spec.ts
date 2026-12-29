@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {database,closeDatabase} from '../lib/db';
 import * as shop from '../lib/shop';
-import {suggestVoucherTypes,effectiveVoucherStatus} from '../lib/shared/vouchers.cjs';
+import {suggestVoucherTypes,effectiveVoucherStatus,findNearestBudgetTier,normalizeVoucherEventConfig} from '../lib/shared/vouchers.cjs';
 
 const require=createRequire(import.meta.url);
 const PostgresStore=require('../../postgres-store.js');
@@ -28,8 +28,35 @@ test('Trang /event/voucher ẩn bảng hạng voucher, cho admin soạn cấp đ
   assert.equal(pub.sourceVoucherTypeId,'vc_doanh_nghiep');
   assert.equal(pub.eventConfig.brandName,'Van Orchids');
   assert.equal(pub.eventConfig.tiers.length,4);
+  assert.equal(pub.eventConfig.tiers[0].minAmount,1000000);
+  assert.equal(pub.eventConfig.tiers[0].maxAmount,1800000);
+  assert.equal(pub.eventConfig.tiers[1].minAmount,1800000);
+  assert.equal(pub.eventConfig.tiers[1].maxAmount,5000000);
+  assert.equal(pub.eventConfig.tiers[3].minAmount,15000000);
+  assert.equal(pub.eventConfig.tiers[3].maxAmount,null);
 
-  // Admin edits event page content, shared shopLogo & orchid showcase tiers
+  // Backward compatibility: legacy tier objects with only `amount` + `priceLabel` normalize into ranges
+  const legacyNorm=normalizeVoucherEventConfig({
+    tiers:[
+      {id:'tier_compact',title:'Chậu nhỏ',priceLabel:'1 – 1,8 triệu',amount:1500000,active:true},
+      {id:'custom_open',title:'Đơn lớn',priceLabel:'Từ 20 triệu trở lên',amount:25000000,active:true},
+      {id:'custom_mid',title:'Đơn vừa',priceLabel:'2,5 – 4 triệu',amount:3000000,active:true}
+    ]
+  });
+  assert.equal(legacyNorm.tiers[0].minAmount,1000000);
+  assert.equal(legacyNorm.tiers[0].maxAmount,1800000);
+  assert.equal(legacyNorm.tiers[1].minAmount,20000000);
+  assert.equal(legacyNorm.tiers[1].maxAmount,null);
+  assert.equal(legacyNorm.tiers[2].minAmount,2500000);
+  assert.equal(legacyNorm.tiers[2].maxAmount,4000000);
+
+  // Admin edits event page content, shared shopLogo & orchid showcase tiers with ranges
+  await assert.rejects(()=>shop.saveVoucherEventConfig({
+    brandName:'Van Orchids',
+    headline:'Voucher dành cho bạn',
+    tiers:[{id:'bad',title:'Sai khoảng',priceLabel:'5 – 2 triệu',minAmount:5000000,maxAmount:2000000,active:true}]
+  }),/lớn hơn hoặc bằng/);
+
   const updatedConfig=await shop.saveVoucherEventConfig({
     brandName:'Van Orchids Atelier',
     shopLogo:'/images/white.webp',
@@ -38,12 +65,15 @@ test('Trang /event/voucher ẩn bảng hạng voucher, cho admin soạn cấp đ
     subtitle:'Chuyên viên sẽ gửi mã ưu đãi riêng qua Zalo.',
     heroImage:'/images/white.webp',
     tiers:[
-      {id:'t_1',title:'Chậu bàn trà 5 cành',priceLabel:'1,5 – 2,5 triệu',amount:2000000,orchidSummary:'Hồ điệp trắng 5 cành chậu gốm',img:'/images/voucher/tier-compact.jpg',active:true},
-      {id:'t_2',title:'Chậu sảnh VIP 18 cành',priceLabel:'8 – 15 triệu',amount:10000000,orchidSummary:'Hồ điệp ghép lũa cao cấp',img:'/images/voucher/tier-vip.jpg',active:true},
-      {id:'t_hidden',title:'Ẩn tạm',priceLabel:'20 triệu',amount:20000000,orchidSummary:'',img:'',active:false}
+      {id:'t_1',title:'Chậu bàn trà 5 cành',priceLabel:'1,5 – 2,5 triệu',minAmount:1500000,maxAmount:2500000,orchidSummary:'Hồ điệp trắng 5 cành chậu gốm',img:'/images/voucher/tier-compact.jpg',active:true},
+      {id:'t_2',title:'Chậu sảnh VIP 18 cành',priceLabel:'8 – 15 triệu',minAmount:8000000,maxAmount:15000000,orchidSummary:'Hồ điệp ghép lũa cao cấp',img:'/images/voucher/tier-vip.jpg',active:true},
+      {id:'t_hidden',title:'Ẩn tạm',priceLabel:'Từ 20 triệu trở lên',minAmount:20000000,maxAmount:null,orchidSummary:'',img:'',active:false}
     ]
   });
   assert.equal(updatedConfig.tiers.length,3);
+  assert.equal(updatedConfig.tiers[0].minAmount,1500000);
+  assert.equal(updatedConfig.tiers[0].maxAmount,2500000);
+  assert.equal(updatedConfig.tiers[2].maxAmount,null);
   const pubAfter=await shop.publicVoucherEvent();
   assert.equal(pubAfter.eventConfig.brandName,'Van Orchids Atelier');
   assert.equal(pubAfter.shop.shopLogo,'/images/white.webp');
@@ -96,23 +126,42 @@ test('Trang /event/voucher ẩn bảng hạng voucher, cho admin soạn cấp đ
     idempotencyKey:'idem-small-1',
     name:'Lê Thu Hà',
     phone:'0901234567',
-    desiredAmount:2200000,
+    desiredMinAmount:1000000,
+    desiredMaxAmount:1800000,
+    budgetLabel:'1 – 1,8 triệu · Chậu tinh gọn để bàn',
     sourceChannel:'facebook'
   });
+  const regDup=await shop.createVoucherRegistration({
+    idempotencyKey:'idem-corp-dup',
+    name:'Nguyễn Minh Anh (Lần 2)',
+    phone:'0912345678',
+    desiredMinAmount:1800000,
+    desiredMaxAmount:5000000,
+    budgetLabel:'1,8 – 5 triệu · Chậu tặng & khai trương',
+    sourceChannel:'zalo'
+  });
 
-  // 3. Auto-recommendation purely by desiredAmount (and QR source tie-breaker)
+  // 3. Auto-recommendation by budget RANGE and nearest SINGLE price
   const ov1=await shop.adminVoucherOverview({regStatus:'pending'});
   assert.equal(ov1.types.length,5);
-  assert.equal(ov1.counts.pendingRegistrations,3);
+  assert.equal(ov1.counts.pendingRegistrations,4);
   const foundCorp=ov1.registrations.find(r=>r.id===regCorp.id)!;
   const foundMid=ov1.registrations.find(r=>r.id===regMid.id)!;
   const foundSmall=ov1.registrations.find(r=>r.id===regSmall.id)!;
+  const foundDup=ov1.registrations.find(r=>r.id===regDup.id)!;
   assert.equal(foundCorp.suggestedTypeId,'vc_doanh_nghiep');
   assert.equal(foundMid.suggestedTypeId,'vc_vip');
-  assert.equal(foundSmall.suggestedTypeId,'vc_khach_le');
+  assert.equal(foundMid.nearestTier?.id,'t_2');
+  assert.equal(foundSmall.suggestedTypeId,'vc_khoi_dong');
+  assert.equal(foundSmall.desiredRangeText,'1.000.000 – 1.800.000 đ');
+  assert.equal(foundDup.suggestedTypeId,'vc_khach_le');
+  assert.equal(foundDup.desiredRangeText,'1.800.000 – 5.000.000 đ');
+  assert.ok(foundDup.suggestedOptions.some(o=>o.id==='vc_ctv_dai_ly'));
+  assert.equal(foundDup.phoneHistory.priorRegistrations,1);
+  assert.ok(foundMid.suggestedOptions.length>=1);
 
   const adminCat=await shop.adminCatalog();
-  assert.equal(adminCat.overview.pendingVouchers,3);
+  assert.equal(adminCat.overview.pendingVouchers,4);
 
   // 4. Admin creates a custom voucher type & can override recommendation when approving
   const customType=await shop.saveVoucherType({
@@ -160,39 +209,85 @@ test('Trang /event/voucher ẩn bảng hạng voucher, cho admin soạn cấp đ
     voucherTypeId:'vc_vip',
     customerName:'Phạm Hữu Dũng',
     customerPhone:'0933 222 111',
+    customerEmail:'dung@example.vn',
     customCode:'VO-VIP-DUNG01',
     adminNote:'Khách quen tại cửa hàng'
   });
-  const usedDirect=await shop.updateIssuedVoucher(issuedDirect.id,{status:'used',usedOrderCode:'HL-20261229-999999'});
+  // Admin can fix customer typo on issued voucher + mark used
+  const usedDirect=await shop.updateIssuedVoucher(issuedDirect.id,{status:'used',customerName:'Phạm Hữu Dũng (VIP)',customerPhone:'0933 222 119',usedOrderCode:'HL-20261229-999999'});
   assert.equal(usedDirect.effectiveStatus,'used');
+  assert.equal(usedDirect.customerPhone,'0933 222 119');
+  assert.equal(usedDirect.customerEmail,'dung@example.vn');
   assert.ok(usedDirect.usedAt);
 
-  // Deleting a voucher type preserves issued snapshots
+  // Deleting a voucher type preserves issued snapshots & duplicate phone history shows prior issued voucher
   await shop.deleteVoucherType('vc_tet_special');
   const afterDelete=await shop.adminVoucherOverview();
   assert.equal(afterDelete.types.some(x=>x.id==='vc_tet_special'),false);
   assert.equal(afterDelete.issued.find(v=>v.id===issuedSmall.id)!.voucherTypeName,'Voucher Tri ân Tết');
+  const dupAfterIssue=afterDelete.registrations.find(r=>r.id===regDup.id)!;
+  assert.equal(dupAfterIssue.phoneHistory.priorVouchers.length,1);
+  assert.equal(dupAfterIssue.phoneHistory.priorVouchers[0].code,issuedCorp.code);
+  const approvedCorpReg=afterDelete.registrations.find(r=>r.id===regCorp.id)!;
+  assert.ok(approvedCorpReg.issuedVoucher?.orderRangeText.includes('10.000.000'));
 
-  // 5. Sale read-only lookup via PostgresStore
+  // 5. Sale read-only lookup via PostgresStore (search-first privacy guard!)
   const db=await database();
   const store=await PostgresStore.open({db,requireImport:false});
 
+  // Empty or too-short query must NOT dump customer list
+  const emptyLookup=await store.lookupVouchers({q:'',status:'all'});
+  assert.equal(emptyLookup.queryRequired,true);
+  assert.equal(emptyLookup.items.length,0);
+  assert.deepEqual(emptyLookup.counts,{all:3,unused:1,used:1,expired:1});
+  assert.equal((await store.lookupVouchers({q:'ab'})).items.length,0);
+
   const byCode=await store.lookupVouchers({q:issuedCorp.code.toLowerCase().replace(/-/g,'')});
+  assert.equal(byCode.queryRequired,false);
   assert.equal(byCode.items.length,1);
   assert.equal(byCode.items[0].effectiveStatus,'unused');
   assert.equal((byCode.items[0] as any).adminNote,undefined);
+  assert.equal((byCode.items[0] as any).customerGroup,undefined);
 
   const byName=await store.lookupVouchers({q:'nguyen minh anh'});
   assert.equal(byName.items.length,1);
 
-  const byPhone=await store.lookupVouchers({q:'0933222111'});
+  const byPhone=await store.lookupVouchers({q:'0933222119'});
   assert.equal(byPhone.items.length,1);
   assert.equal(byPhone.items[0].effectiveStatus,'used');
 
-  const allLookup=await store.lookupVouchers({status:'all'});
-  assert.deepEqual(allLookup.counts,{all:3,unused:1,used:1,expired:1});
+  const expiredByQuery=await store.lookupVouchers({q:'le thu ha',status:'expired'});
+  assert.equal(expiredByQuery.items.length,1);
+  assert.equal(expiredByQuery.items[0].code,issuedSmall.code);
   assert.equal(effectiveVoucherStatus({status:'revoked',expiresAt:null}),'expired');
 
   const sug=suggestVoucherTypes(ov1.types,{desiredAmount:8000000});
   assert.equal(sug.recommended?.type.id,'vc_vip');
+
+  // Open-ended range [15M, null] -> vc_doanh_nghiep
+  const sugOpen=suggestVoucherTypes(ov1.types,{desiredMinAmount:15000000,desiredMaxAmount:null});
+  assert.equal(sugOpen.recommended?.type.id,'vc_doanh_nghiep');
+
+  // Single price OUTSIDE all ranges picks the strictly nearest voucher tier
+  const sugLow=suggestVoucherTypes(ov1.types,{desiredAmount:800000});
+  assert.equal(sugLow.recommended?.type.id,'vc_khoi_dong');
+  assert.equal(sugLow.recommended?.distance,200000);
+  const sugHigh=suggestVoucherTypes(ov1.types,{desiredAmount:150000000});
+  assert.equal(sugHigh.recommended?.type.id,'vc_doanh_nghiep');
+  assert.equal(sugHigh.recommended?.distance,50000000);
+
+  // Gap test between two non-overlapping voucher ranges: nearest distance wins (no upper/lower bias)
+  const gapTypes=[
+    {...ov1.types[0],id:'t_low',minOrderAmount:1000000,maxOrderAmount:2000000},
+    {...ov1.types[3],id:'t_high',minOrderAmount:5000000,maxOrderAmount:10000000}
+  ];
+  assert.equal(suggestVoucherTypes(gapTypes,{desiredAmount:4900000}).recommended?.type.id,'t_high');
+  assert.equal(suggestVoucherTypes(gapTypes,{desiredAmount:2200000}).recommended?.type.id,'t_low');
+
+  // Nearest showcase tier helper for custom typed prices
+  assert.equal(findNearestBudgetTier(pub.eventConfig.tiers,800000)?.tier.id,'tier_compact');
+  assert.equal(findNearestBudgetTier(pub.eventConfig.tiers,800000)?.exact,false);
+  assert.equal(findNearestBudgetTier(pub.eventConfig.tiers,4500000)?.tier.id,'tier_family');
+  assert.equal(findNearestBudgetTier(pub.eventConfig.tiers,4500000)?.exact,true);
+  assert.equal(findNearestBudgetTier(pub.eventConfig.tiers,25000000)?.tier.id,'tier_corporate');
 });

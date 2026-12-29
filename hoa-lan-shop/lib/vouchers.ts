@@ -9,15 +9,19 @@ import {
   voucherCustomerGroupOrder,
   effectiveVoucherStatus,
   formatBenefitSummary,
+  formatBudgetRange,
   formatOrderRange,
+  findNearestBudgetTier,
   suggestVoucherTypes,
   matchesVoucherLookup,
+  hasValidLookupQuery,
   normalizeSearchText,
   normalizeDigits,
   normalizeCode,
   normalizeVoucherEventConfig,
   type VoucherCustomerGroup,
   type VoucherEventConfig,
+  type VoucherShowcaseTier,
   type VoucherType,
   type VoucherRawStatus
 } from './shared/vouchers.cjs';
@@ -128,14 +132,37 @@ function serializeIssued(row: Record<string, any>) {
   };
 }
 
-function serializeRegistration(row: Record<string, any>, types: VoucherType[], issuedMap: Map<string, ReturnType<typeof serializeIssued>>) {
+function serializeRegistration(
+  row: Record<string, any>,
+  types: VoucherType[],
+  tiers: VoucherShowcaseTier[],
+  issuedMap: Map<string, ReturnType<typeof serializeIssued>>,
+  issuedByPhone: Map<string, ReturnType<typeof serializeIssued>[]>,
+  regCountByPhone: Map<string, number>
+) {
   const desiredAmount = row.desired_amount == null ? null : Number(row.desired_amount);
-  const suggestion = suggestVoucherTypes(types, {
-    desiredAmount,
-    customerGroup: row.customer_group,
-    sourceVoucherTypeId: row.source_voucher_type_id
-  });
+  const desiredMinAmount = row.desired_min_amount == null ? null : Number(row.desired_min_amount);
+  const desiredMaxAmount = row.desired_max_amount == null ? null : Number(row.desired_max_amount);
+  const suggestInput = desiredMinAmount != null
+    ? { desiredAmount, desiredMinAmount, desiredMaxAmount, customerGroup: row.customer_group, sourceVoucherTypeId: row.source_voucher_type_id }
+    : { desiredAmount, customerGroup: row.customer_group, sourceVoucherTypeId: row.source_voucher_type_id };
+  const suggestion = suggestVoucherTypes(types, suggestInput);
+  const isSinglePrice = desiredAmount != null && desiredAmount > 0 && (desiredMinAmount == null || desiredMinAmount === desiredMaxAmount);
+  const nearest = isSinglePrice ? findNearestBudgetTier(tiers, desiredAmount) : null;
+  const desiredRangeText = desiredMinAmount != null
+    ? formatBudgetRange(desiredMinAmount, desiredMaxAmount, desiredAmount)
+    : (desiredAmount != null ? formatBudgetRange(desiredAmount, desiredAmount) : '');
   const issued = row.issued_voucher_id ? issuedMap.get(row.issued_voucher_id) || null : null;
+  const phoneKey = normalizeDigits(row.phone);
+  const priorIssued = phoneKey ? (issuedByPhone.get(phoneKey) || []).filter(v => v.id !== row.issued_voucher_id) : [];
+  const totalRegsForPhone = phoneKey ? (regCountByPhone.get(phoneKey) || 1) : 1;
+  const matchedTypes = (suggestion.matched.length ? suggestion.matched : suggestion.candidates.slice(0, 2)).slice(0, 4).map(m => ({
+    id: m.type.id,
+    name: m.type.name,
+    benefitSummary: formatBenefitSummary(m.type),
+    orderRangeText: formatOrderRange(m.type.minOrderAmount, m.type.maxOrderAmount),
+    reason: m.reason
+  }));
   return {
     id: row.id as string,
     code: row.code as string,
@@ -146,18 +173,32 @@ function serializeRegistration(row: Record<string, any>, types: VoucherType[], i
     organization: (row.organization || '') as string,
     email: (row.email || '') as string,
     desiredAmount,
+    desiredMinAmount,
+    desiredMaxAmount,
+    desiredRangeText,
+    nearestTier: nearest ? { id: nearest.tier.id, title: nearest.tier.title, priceLabel: nearest.tier.priceLabel, exact: nearest.exact, distance: nearest.distance } : null,
     budgetLabel: (row.budget_label || '') as string,
     note: (row.note || '') as string,
     sourceChannel: (row.source_channel || 'direct') as string,
     sourceVoucherTypeId: (row.source_voucher_type_id || '') as string,
     issuedVoucherId: (row.issued_voucher_id || null) as string | null,
-    issuedVoucher: issued ? { id: issued.id, code: issued.code, voucherTypeName: issued.voucherTypeName, benefitSummary: issued.benefitSummary, effectiveStatus: issued.effectiveStatus, expiresAt: issued.expiresAt } : null,
+    issuedVoucher: issued ? { id: issued.id, code: issued.code, voucherTypeName: issued.voucherTypeName, benefitSummary: issued.benefitSummary, orderRangeText: issued.orderRangeText, effectiveStatus: issued.effectiveStatus, expiresAt: issued.expiresAt } : null,
     adminNote: (row.admin_note || '') as string,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString(),
     suggestedTypeId: suggestion.recommended?.type.id || '',
     suggestedTypeName: suggestion.recommended?.type.name || '',
-    suggestedReason: suggestion.recommended?.reason || ''
+    suggestedReason: suggestion.recommended?.reason || '',
+    suggestedOptions: matchedTypes,
+    phoneHistory: {
+      priorRegistrations: Math.max(0, totalRegsForPhone - 1),
+      priorVouchers: priorIssued.slice(0, 5).map(v => ({
+        id: v.id,
+        code: v.code,
+        voucherTypeName: v.voucherTypeName,
+        effectiveStatus: v.effectiveStatus
+      }))
+    }
   };
 }
 
@@ -205,11 +246,22 @@ export async function saveVoucherEventConfig(input: Record<string, unknown>): Pr
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,59}$/.test(id)) fail('Mã cấp độ chỉ dùng chữ, số, gạch ngang hoặc gạch dưới.');
     if (seen.has(id)) fail('Mã cấp độ "' + id + '" bị trùng.');
     seen.add(id);
+    const minAmount = amount(t.minAmount ?? t.amount ?? 0, 'Mức tiền gợi ý tối thiểu', 10000000000);
+    const hasExplicitMax = t.maxAmount !== undefined;
+    const maxAmount = t.maxAmount === '' || t.maxAmount === null
+      ? null
+      : hasExplicitMax
+        ? amount(t.maxAmount, 'Mức tiền gợi ý tối đa', 10000000000)
+        : (t.minAmount === undefined ? minAmount : null);
+    if (maxAmount != null && maxAmount < minAmount) fail('Mức tiền gợi ý tối đa phải lớn hơn hoặc bằng mức tối thiểu.');
+    const derivedAmount = maxAmount != null ? Math.round((minAmount + maxAmount) / 2) : minAmount;
     return {
       id,
       title: clean(t.title, 'Tên cấp độ chậu lan', 120),
       priceLabel: clean(t.priceLabel, 'Khoảng ngân sách hiển thị', 80),
-      amount: amount(t.amount ?? 0, 'Mức tiền gợi ý duyệt voucher', 10000000000),
+      minAmount,
+      maxAmount,
+      amount: derivedAmount,
       orchidSummary: clean(t.orchidSummary ?? '', 'Mô tả loại lan khách nhận được', 400, false),
       img: safeVoucherImage(t.img),
       active: t.active !== false
@@ -256,14 +308,28 @@ export async function createVoucherRegistration(input: Record<string, unknown>) 
   const organization = clean(input.organization ?? '', 'Tên đơn vị / công ty / cửa hàng', 200, false);
   const email = clean(input.email ?? '', 'Email', 254, false).toLowerCase();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Email chưa hợp lệ.');
-  const desiredAmount = input.desiredAmount === '' || input.desiredAmount == null ? null : amount(input.desiredAmount, 'Ngân sách dự kiến', 10000000000);
+  const rawDesired = input.desiredAmount === '' || input.desiredAmount == null ? null : amount(input.desiredAmount, 'Ngân sách dự kiến', 10000000000);
+  const hasMinInput = input.desiredMinAmount !== undefined && input.desiredMinAmount !== '' && input.desiredMinAmount !== null;
+  const hasMaxInput = input.desiredMaxAmount !== undefined;
+  let desiredMinAmount: number | null = hasMinInput ? amount(input.desiredMinAmount, 'Ngân sách dự kiến tối thiểu', 10000000000) : null;
+  let desiredMaxAmount: number | null = input.desiredMaxAmount === '' || input.desiredMaxAmount == null ? null : amount(input.desiredMaxAmount, 'Ngân sách dự kiến tối đa', 10000000000);
+  if (desiredMinAmount != null && desiredMaxAmount != null && desiredMaxAmount < desiredMinAmount) {
+    fail('Ngân sách dự kiến tối đa phải lớn hơn hoặc bằng mức tối thiểu.');
+  }
+  let desiredAmount = rawDesired;
+  if (desiredMinAmount != null && desiredAmount == null) {
+    desiredAmount = desiredMaxAmount != null ? Math.round((desiredMinAmount + desiredMaxAmount) / 2) : desiredMinAmount;
+  } else if (desiredAmount != null && desiredMinAmount == null && !hasMaxInput) {
+    desiredMinAmount = desiredAmount;
+    desiredMaxAmount = desiredAmount;
+  }
   const budgetLabel = clean(input.budgetLabel ?? '', 'Mức nhu cầu', 120, false);
-  if (desiredAmount == null && !budgetLabel) fail('Hãy chọn mức nhu cầu dự kiến hoặc nhập số tiền mong muốn.');
+  if (desiredAmount == null && desiredMinAmount == null && !budgetLabel) fail('Hãy chọn mức nhu cầu dự kiến hoặc nhập số tiền mong muốn.');
   const note = clean(input.note ?? '', 'Ghi chú nhu cầu', 1000, false);
   const sourceChannel = clean(input.sourceChannel ?? 'direct', 'Nguồn QR', 80, false) || 'direct';
   const sourceVoucherTypeId = clean(input.sourceVoucherTypeId ?? '', 'Loại voucher nguồn', 60, false);
 
-  const fingerprint = hash(JSON.stringify({ customerGroup, name, phone, organization, email, desiredAmount, budgetLabel, note, sourceChannel, sourceVoucherTypeId }));
+  const fingerprint = hash(JSON.stringify({ customerGroup, name, phone, organization, email, desiredAmount, desiredMinAmount, desiredMaxAmount, budgetLabel, note, sourceChannel, sourceVoucherTypeId }));
   const db = await database();
   return db.transaction(async c => {
     if (process.env.DATABASE_URL) await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['vreg:' + key]);
@@ -275,8 +341,8 @@ export async function createVoucherRegistration(input: Record<string, unknown>) 
     const id = randomBytes(12).toString('hex');
     const code = 'DK-' + new Date().toISOString().slice(0, 10).replaceAll('-', '') + '-' + id.slice(0, 5).toUpperCase();
     await c.query(
-      'INSERT INTO voucher_registrations(id,code,idempotency_key,request_hash,customer_group,name,phone,organization,email,desired_amount,budget_label,note,source_channel,source_voucher_type_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
-      [id, code, key, fingerprint, customerGroup, name, phone, organization, email, desiredAmount, budgetLabel, note, sourceChannel, sourceVoucherTypeId]
+      'INSERT INTO voucher_registrations(id,code,idempotency_key,request_hash,customer_group,name,phone,organization,email,desired_amount,desired_min_amount,desired_max_amount,budget_label,note,source_channel,source_voucher_type_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)',
+      [id, code, key, fingerprint, customerGroup, name, phone, organization, email, desiredAmount, desiredMinAmount, desiredMaxAmount, budgetLabel, note, sourceChannel, sourceVoucherTypeId]
     );
     await recordAudit(c, {
       entity: 'voucher_registration',
@@ -285,7 +351,7 @@ export async function createVoucherRegistration(input: Record<string, unknown>) 
       operation: 'create',
       action: 'Khách đăng ký nhận voucher qua sự kiện QR',
       actor: 'Khách hàng',
-      after: { customerGroup, name, phone, organization, desiredAmount, budgetLabel, sourceChannel, sourceVoucherTypeId }
+      after: { customerGroup, name, phone, organization, desiredAmount, desiredMinAmount, desiredMaxAmount, budgetLabel, sourceChannel, sourceVoucherTypeId }
     });
     return { id, code };
   });
@@ -295,15 +361,28 @@ export async function adminVoucherOverview(query: Record<string, string> = {}) {
   const db = await database();
   const [types, regRows, issuedRows, sRow] = await Promise.all([
     loadTypes(db, false),
-    db.query<Record<string, any>>('SELECT * FROM voucher_registrations ORDER BY created_at DESC LIMIT 500'),
-    db.query<Record<string, any>>('SELECT * FROM vouchers_issued ORDER BY issued_at DESC LIMIT 500'),
+    db.query<Record<string, any>>('SELECT * FROM voucher_registrations ORDER BY created_at DESC'),
+    db.query<Record<string, any>>('SELECT * FROM vouchers_issued ORDER BY issued_at DESC'),
     db.query<{ data: Record<string, any> }>('SELECT data FROM settings WHERE id=1')
   ]);
   const eventConfig = normalizeVoucherEventConfig(sRow.rows[0]?.data?.voucherEvent);
   const shopLogo = (sRow.rows[0]?.data?.shopLogo || '') as string;
   const issued = issuedRows.rows.map(serializeIssued);
   const issuedMap = new Map(issued.map(v => [v.id, v]));
-  const registrations = regRows.rows.map(r => serializeRegistration(r, types, issuedMap));
+  const issuedByPhone = new Map<string, ReturnType<typeof serializeIssued>[]>();
+  for (const v of issued) {
+    const key = normalizeDigits(v.customerPhone);
+    if (!key) continue;
+    const list = issuedByPhone.get(key) || [];
+    list.push(v);
+    issuedByPhone.set(key, list);
+  }
+  const regCountByPhone = new Map<string, number>();
+  for (const r of regRows.rows) {
+    const key = normalizeDigits(r.phone);
+    if (key) regCountByPhone.set(key, (regCountByPhone.get(key) || 0) + 1);
+  }
+  const registrations = regRows.rows.map(r => serializeRegistration(r, types, eventConfig.tiers, issuedMap, issuedByPhone, regCountByPhone));
 
   const regSearch = normalizeSearchText(query.regSearch || '');
   const regDigits = normalizeDigits(query.regSearch || '');
@@ -314,14 +393,14 @@ export async function adminVoucherOverview(query: Record<string, string> = {}) {
     if (regStatus && regStatus !== 'all' && r.status !== regStatus) return false;
     if (regGroup && r.customerGroup !== regGroup) return false;
     if (!regSearch && !regDigits) return true;
-    const textHit = regSearch && normalizeSearchText([r.code, r.name, r.organization, r.sourceChannel, r.budgetLabel, r.note].join(' ')).includes(regSearch);
+    const textHit = regSearch && normalizeSearchText([r.code, r.name, r.organization, r.email, r.sourceChannel, r.budgetLabel, r.note].join(' ')).includes(regSearch);
     const phoneHit = regDigits.length >= 3 && normalizeDigits(r.phone).includes(regDigits);
     return !!(textHit || phoneHit);
-  });
+  }).slice(0, 200);
 
   const issuedSearch = query.issuedSearch || '';
   const issuedStatus = query.issuedStatus || 'all';
-  const filteredIssued = issued.filter(v => matchesVoucherLookup(v, issuedSearch, issuedStatus));
+  const filteredIssued = issued.filter(v => matchesVoucherLookup(v, issuedSearch, issuedStatus)).slice(0, 200);
 
   const counts = {
     types: types.length,
@@ -519,6 +598,12 @@ export async function updateIssuedVoucher(idInput: string, input: Record<string,
     if (!prev) fail('Không tìm thấy mã voucher đã cấp.', 404);
     const nextStatus = input.status ? (clean(input.status, 'Trạng thái voucher', 20) as VoucherRawStatus) : (prev.status as VoucherRawStatus);
     if (!['unused', 'used', 'revoked'].includes(nextStatus)) fail('Trạng thái voucher không hợp lệ.');
+    const customerName = input.customerName !== undefined ? clean(input.customerName, 'Tên khách hàng', 150) : prev.customer_name;
+    const customerPhone = input.customerPhone !== undefined ? clean(input.customerPhone, 'Số điện thoại', 30) : prev.customer_phone;
+    if (!validPhone(customerPhone)) fail('Số điện thoại cần có từ 8 đến 15 chữ số.');
+    const customerOrg = input.customerOrg !== undefined ? clean(input.customerOrg ?? '', 'Đơn vị / công ty', 200, false) : prev.customer_org;
+    const customerEmail = input.customerEmail !== undefined ? clean(input.customerEmail ?? '', 'Email', 254, false).toLowerCase() : prev.customer_email;
+    if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) fail('Email chưa hợp lệ.');
     const adminNote = input.adminNote !== undefined ? clean(input.adminNote ?? '', 'Ghi chú quản trị', 1000, false) : prev.admin_note;
     const usedOrderCode = input.usedOrderCode !== undefined ? clean(input.usedOrderCode ?? '', 'Mã đơn áp dụng', 80, false) : prev.used_order_code;
     const benefitOverride = input.benefitOverride !== undefined ? clean(input.benefitOverride ?? '', 'Mức ưu đãi cụ thể', 160, false) : prev.benefit_override;
@@ -526,8 +611,8 @@ export async function updateIssuedVoucher(idInput: string, input: Record<string,
     const usedAt = nextStatus === 'used' ? (prev.used_at ? new Date(prev.used_at).toISOString() : new Date().toISOString()) : null;
 
     const updated = (await c.query<Record<string, any>>(
-      'UPDATE vouchers_issued SET status=$2,admin_note=$3,used_order_code=$4,benefit_override=$5,expires_at=$6,used_at=$7,updated_at=now() WHERE id=$1 RETURNING *',
-      [id, nextStatus, adminNote, usedOrderCode, benefitOverride, expiresAt, usedAt]
+      'UPDATE vouchers_issued SET status=$2,customer_name=$3,customer_phone=$4,customer_org=$5,customer_email=$6,admin_note=$7,used_order_code=$8,benefit_override=$9,expires_at=$10,used_at=$11,updated_at=now() WHERE id=$1 RETURNING *',
+      [id, nextStatus, customerName, customerPhone, customerOrg, customerEmail, adminNote, usedOrderCode, benefitOverride, expiresAt, usedAt]
     )).rows[0];
 
     await recordAudit(c, {
@@ -536,8 +621,8 @@ export async function updateIssuedVoucher(idInput: string, input: Record<string,
       name: prev.code,
       operation: 'update',
       action: nextStatus === 'used' ? 'Đánh dấu voucher đã sử dụng' : nextStatus === 'revoked' ? 'Thu hồi hiệu lực voucher' : 'Cập nhật thông tin voucher đã cấp',
-      before: { status: prev.status, usedOrderCode: prev.used_order_code, expiresAt: prev.expires_at, adminNote: prev.admin_note, benefitOverride: prev.benefit_override },
-      after: { status: nextStatus, usedOrderCode, expiresAt, adminNote, benefitOverride }
+      before: { status: prev.status, customerName: prev.customer_name, customerPhone: prev.customer_phone, customerOrg: prev.customer_org, customerEmail: prev.customer_email, usedOrderCode: prev.used_order_code, expiresAt: prev.expires_at, adminNote: prev.admin_note, benefitOverride: prev.benefit_override },
+      after: { status: nextStatus, customerName, customerPhone, customerOrg, customerEmail, usedOrderCode, expiresAt, adminNote, benefitOverride }
     });
     return serializeIssued(updated);
   });
@@ -545,11 +630,21 @@ export async function updateIssuedVoucher(idInput: string, input: Record<string,
 
 export async function lookupVouchers(query: Record<string, string> = {}) {
   const db = await database();
-  const rows = (await db.query<Record<string, any>>('SELECT * FROM vouchers_issued ORDER BY issued_at DESC LIMIT 1000')).rows;
+  const rows = (await db.query<Record<string, any>>('SELECT * FROM vouchers_issued ORDER BY issued_at DESC')).rows;
   const all = rows.map(serializeIssued);
   const q = query.q || '';
   const status = query.status || 'all';
-  const items = all.filter(v => matchesVoucherLookup(v, q, status)).slice(0, 100).map(v => ({
+  const counts = {
+    all: all.length,
+    unused: all.filter(v => v.effectiveStatus === 'unused').length,
+    used: all.filter(v => v.effectiveStatus === 'used').length,
+    expired: all.filter(v => v.effectiveStatus === 'expired').length
+  };
+  if (!hasValidLookupQuery(q)) {
+    return { items: [], total: 0, queryRequired: true, minQueryLength: 3, counts };
+  }
+  const matched = all.filter(v => matchesVoucherLookup(v, q, status));
+  const items = matched.slice(0, 25).map(v => ({
     code: v.code,
     voucherTypeId: v.voucherTypeId,
     voucherTypeName: v.voucherTypeName,
@@ -557,7 +652,6 @@ export async function lookupVouchers(query: Record<string, string> = {}) {
     orderRangeText: v.orderRangeText,
     minOrderAmount: v.minOrderAmount,
     maxOrderAmount: v.maxOrderAmount,
-    customerGroup: v.customerGroup,
     customerName: v.customerName,
     customerPhone: v.customerPhone,
     customerOrg: v.customerOrg,
@@ -569,13 +663,11 @@ export async function lookupVouchers(query: Record<string, string> = {}) {
   }));
   return {
     items,
-    total: items.length,
-    counts: {
-      all: all.length,
-      unused: all.filter(v => v.effectiveStatus === 'unused').length,
-      used: all.filter(v => v.effectiveStatus === 'used').length,
-      expired: all.filter(v => v.effectiveStatus === 'expired').length
-    }
+    total: matched.length,
+    truncated: matched.length > items.length,
+    queryRequired: false,
+    minQueryLength: 3,
+    counts
   };
 }
 
