@@ -6,8 +6,8 @@ export const dynamic='force-dynamic';
 export const runtime='nodejs';
 
 export const metadata:Metadata={
-  title:'Đăng ký nhận Voucher ưu đãi — Hoa Lan',
-  description:'Quét QR đăng ký nhận mã voucher ưu đãi cá nhân dành cho khách lẻ, doanh nghiệp và đối tác đại lý.'
+  title:'Ưu đãi dành riêng — Van Orchids',
+  description:'Chọn tầm chậu hoa lan mong muốn và đăng ký nhận mã voucher ưu đãi cá nhân từ Van Orchids.'
 };
 
 export default async function VoucherEventPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
@@ -16,5 +16,13 @@ export default async function VoucherEventPage({searchParams}:{searchParams:Prom
   const typeId=pick('type')||pick('v');
   const source=pick('src')||pick('source')||'direct';
   const data=await publicVoucherEvent(typeId);
-  return <VoucherEventClient shop={data.shop} voucherTypes={data.voucherTypes} initialTypeId={data.highlightedTypeId||typeId} sourceChannel={source}/>;
+  return (
+    <VoucherEventClient
+      shop={data.shop}
+      eventConfig={data.eventConfig}
+      hasInviteCard={data.hasInviteCard}
+      sourceVoucherTypeId={data.sourceVoucherTypeId||typeId}
+      sourceChannel={source}
+    />
+  );
 }

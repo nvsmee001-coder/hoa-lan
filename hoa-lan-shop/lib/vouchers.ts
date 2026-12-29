@@ -1,8 +1,9 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {database,type Connection} from './db';
-import {fail,clean,amount} from './errors';
+import {fail,clean,amount,imageUrl} from './errors';
 import {validPhone} from './contact-validation';
 import {recordAudit} from './audit';
+import {referenceCatalogImage} from './catalog-media';
 import {
   voucherCustomerGroups,
   voucherCustomerGroupOrder,
@@ -14,7 +15,9 @@ import {
   normalizeSearchText,
   normalizeDigits,
   normalizeCode,
+  normalizeVoucherEventConfig,
   type VoucherCustomerGroup,
+  type VoucherEventConfig,
   type VoucherType,
   type VoucherRawStatus
 } from './shared/vouchers.cjs';
@@ -30,9 +33,17 @@ function randomCodePart(length = 6) {
 }
 
 function validateCustomerGroup(value: unknown): VoucherCustomerGroup {
+  if (value == null || value === '') return 'individual';
   const v = clean(value, 'Nhóm khách hàng', 30) as VoucherCustomerGroup;
   if (!Object.prototype.hasOwnProperty.call(voucherCustomerGroups, v)) fail('Nhóm khách hàng chưa hợp lệ.');
   return v;
+}
+
+function safeVoucherImage(raw: unknown): string {
+  const s = clean(raw ?? '', 'Ảnh minh họa', 2000, false);
+  if (!s) return '';
+  if (/^\/images\/[a-zA-Z0-9._/-]+$/.test(s) && !s.includes('..')) return s;
+  return imageUrl(s);
 }
 
 function validateVoucherTypeInput(input: Record<string, unknown>, existing?: VoucherType): VoucherType {
@@ -164,17 +175,74 @@ export async function publicVoucherEvent(typeId?: string) {
   const s = sRow.rows[0]?.data || {};
   const activeTypes = types.filter(t => t.active);
   const highlighted = typeId ? activeTypes.find(t => t.id === typeId) || null : null;
+  const eventConfig = normalizeVoucherEventConfig(s.voucherEvent);
   return {
     shop: {
-      shopName: s.shopName || 'Van Orchids · Hoa Lan',
+      shopName: s.shopName || 'Van Orchids',
       tagline: s.tagline || '',
       phone: s.phone || '',
       zaloPhone: s.zaloPhone || '',
       contactHours: s.contactHours || ''
     },
-    voucherTypes: activeTypes,
-    highlightedTypeId: highlighted?.id || ''
+    eventConfig: {
+      ...eventConfig,
+      tiers: eventConfig.tiers.filter(t => t.active)
+    },
+    hasInviteCard: Boolean(highlighted),
+    sourceVoucherTypeId: highlighted?.id || ''
   };
+}
+
+export async function saveVoucherEventConfig(input: Record<string, unknown>): Promise<VoucherEventConfig> {
+  const rawTiers = Array.isArray(input.tiers) ? input.tiers : [];
+  if (!rawTiers.length || rawTiers.length > 12) fail('Cần từ 1 đến 12 cấp độ chậu lan hiển thị cho khách.');
+  const seen = new Set<string>();
+  const tiers = rawTiers.map((item, idx) => {
+    if (!item || typeof item !== 'object') fail('Dữ liệu cấp độ chậu lan không hợp lệ.');
+    const t = item as Record<string, unknown>;
+    const id = clean(t.id || ('tier_' + (idx + 1)), 'Mã cấp độ', 60);
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,59}$/.test(id)) fail('Mã cấp độ chỉ dùng chữ, số, gạch ngang hoặc gạch dưới.');
+    if (seen.has(id)) fail('Mã cấp độ "' + id + '" bị trùng.');
+    seen.add(id);
+    return {
+      id,
+      title: clean(t.title, 'Tên cấp độ chậu lan', 120),
+      priceLabel: clean(t.priceLabel, 'Khoảng ngân sách hiển thị', 80),
+      amount: amount(t.amount ?? 0, 'Mức tiền gợi ý duyệt voucher', 10000000000),
+      orchidSummary: clean(t.orchidSummary ?? '', 'Mô tả loại lan khách nhận được', 400, false),
+      img: safeVoucherImage(t.img),
+      active: t.active !== false
+    };
+  });
+  if (!tiers.some(t => t.active)) fail('Cần bật hiển thị ít nhất một cấp độ chậu lan.');
+  const next: VoucherEventConfig = {
+    brandName: clean(input.brandName ?? 'Van Orchids', 'Tên thương hiệu sự kiện', 80),
+    eyebrow: clean(input.eyebrow ?? '', 'Dòng mở đầu', 120, false),
+    headline: clean(input.headline ?? '', 'Tiêu đề chính', 160),
+    subtitle: clean(input.subtitle ?? '', 'Lời giới thiệu ngắn', 500, false),
+    heroImage: safeVoucherImage(input.heroImage),
+    tiers
+  };
+  const db = await database();
+  return db.transaction(async c => {
+    const row = (await c.query<{ data: Record<string, any> }>('SELECT data FROM settings WHERE id=1 FOR UPDATE')).rows[0];
+    const oldSettings = row.data || {};
+    const before = normalizeVoucherEventConfig(oldSettings.voucherEvent);
+    await c.query('UPDATE settings SET data=$1::jsonb WHERE id=1', [JSON.stringify({ ...oldSettings, voucherEvent: next })]);
+    for (const img of [next.heroImage, ...next.tiers.map(t => t.img)]) {
+      if (img) await referenceCatalogImage(c, img);
+    }
+    await recordAudit(c, {
+      entity: 'settings',
+      id: 'voucher-event',
+      name: 'Trang sự kiện voucher',
+      operation: 'update',
+      action: 'Cập nhật nội dung và cấp độ chậu lan trang /event/voucher',
+      before,
+      after: next
+    });
+    return next;
+  });
 }
 
 export async function createVoucherRegistration(input: Record<string, unknown>) {
@@ -223,11 +291,13 @@ export async function createVoucherRegistration(input: Record<string, unknown>) 
 
 export async function adminVoucherOverview(query: Record<string, string> = {}) {
   const db = await database();
-  const [types, regRows, issuedRows] = await Promise.all([
+  const [types, regRows, issuedRows, sRow] = await Promise.all([
     loadTypes(db, false),
     db.query<Record<string, any>>('SELECT * FROM voucher_registrations ORDER BY created_at DESC LIMIT 500'),
-    db.query<Record<string, any>>('SELECT * FROM vouchers_issued ORDER BY issued_at DESC LIMIT 500')
+    db.query<Record<string, any>>('SELECT * FROM vouchers_issued ORDER BY issued_at DESC LIMIT 500'),
+    db.query<{ data: Record<string, any> }>('SELECT data FROM settings WHERE id=1')
   ]);
+  const eventConfig = normalizeVoucherEventConfig(sRow.rows[0]?.data?.voucherEvent);
   const issued = issuedRows.rows.map(serializeIssued);
   const issuedMap = new Map(issued.map(v => [v.id, v]));
   const registrations = regRows.rows.map(r => serializeRegistration(r, types, issuedMap));
@@ -264,6 +334,7 @@ export async function adminVoucherOverview(query: Record<string, string> = {}) {
 
   return {
     types,
+    eventConfig,
     registrations: filteredRegistrations,
     issued: filteredIssued,
     counts

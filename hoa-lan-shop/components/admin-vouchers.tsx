@@ -1,24 +1,25 @@
 'use client';
 
-import {useEffect,useMemo,useState} from 'react';
-import {Check,CheckCircle2,Copy,Gift,Plus,QrCode,RefreshCw,Save,Sparkles,Trash2} from 'lucide-react';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {ArrowDown,ArrowUp,Check,CheckCircle2,Copy,ExternalLink,Gift,LoaderCircle,Plus,QrCode,RefreshCw,Save,Sparkles,Trash2,Upload,X} from 'lucide-react';
 import {api,money} from '@/lib/client';
+import {optimizePhoto} from '@/lib/client-photo';
 import {phonePattern} from '@/lib/contact-validation';
 import {
-  voucherCustomerGroups,
-  voucherCustomerGroupOrder,
   voucherRegistrationStatuses,
   voucherIssuedStatuses,
   formatBenefitSummary,
   formatOrderRange,
   type VoucherCustomerGroup,
   type VoucherEffectiveStatus,
+  type VoucherEventConfig,
   type VoucherRawStatus,
+  type VoucherShowcaseTier,
   type VoucherType
 } from '@/lib/shared/vouchers.cjs';
 import './admin-vouchers.css';
 
-type SubTab='registrations'|'issued'|'types';
+type SubTab='registrations'|'issued'|'types'|'eventPage';
 type Registration={
   id:string;code:string;status:'pending'|'approved'|'rejected';customerGroup:VoucherCustomerGroup;
   name:string;phone:string;organization:string;email:string;desiredAmount:number|null;budgetLabel:string;
@@ -34,7 +35,10 @@ type IssuedVoucher={
   adminNote:string;usedOrderCode:string;issuedAt:string;expiresAt:string|null;usedAt:string|null;
 };
 type VoucherOverview={
-  types:VoucherType[];registrations:Registration[];issued:IssuedVoucher[];
+  types:VoucherType[];
+  eventConfig:VoucherEventConfig;
+  registrations:Registration[];
+  issued:IssuedVoucher[];
   counts:{types:number;activeTypes:number;pendingRegistrations:number;approvedRegistrations:number;totalRegistrations:number;unusedVouchers:number;usedVouchers:number;expiredVouchers:number;totalIssued:number};
 };
 
@@ -55,18 +59,72 @@ function addDaysInput(days?:number|null){
 function buildCustomerMessage(v:{code:string;customerName:string;voucherTypeName:string;benefitSummary:string;orderRangeText?:string;expiresAt:string|null}){
   const exp=v.expiresAt?'Hạn sử dụng đến hết ngày '+new Date(v.expiresAt).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+'.':'';
   return [
-    `Chào ${v.customerName}, cửa hàng gửi bạn mã ưu đãi ${v.voucherTypeName}:`,
+    `Chào ${v.customerName}, Van Orchids gửi bạn mã ưu đãi ${v.voucherTypeName}:`,
     `- Mã voucher riêng của bạn: ${v.code}`,
     `- Ưu đãi: ${v.benefitSummary}`,
     v.orderRangeText?`- Điều kiện: ${v.orderRangeText}`:'',
     exp?`- ${exp}`:'',
-    'Bạn gửi mã này cho nhân viên tư vấn khi đặt chậu hoa lan để được áp dụng ưu đãi nhé.'
+    'Bạn gửi mã này cho chuyên viên tư vấn khi đặt chậu hoa lan để được áp dụng ưu đãi nhé.'
   ].filter(Boolean).join('\n');
+}
+
+function VoucherImagePicker({label,value,onChange,disabled}:{label:string;value:string;onChange:(url:string)=>void;disabled?:boolean}){
+  const [uploading,setUploading]=useState(false);
+  const [uploadError,setUploadError]=useState('');
+  const inputRef=useRef<HTMLInputElement>(null);
+
+  async function onFile(file?:File){
+    if(!file||uploading)return;
+    setUploading(true);
+    setUploadError('');
+    try{
+      const photo=await optimizePhoto(file,390000);
+      const form=new FormData();
+      form.append('image',photo,'voucher-tier.jpg');
+      const res=await fetch('/api/catalog-media',{method:'POST',body:form});
+      const json=await res.json();
+      if(!res.ok)throw new Error(json.error||'Chưa tải được ảnh.');
+      onChange(json.url);
+    }catch(err){
+      setUploadError((err as Error).message);
+    }finally{
+      setUploading(false);
+      if(inputRef.current)inputRef.current.value='';
+    }
+  }
+
+  return (
+    <div className="voucher-img-picker">
+      <div className="voucher-img-thumb">
+        {value?<img src={value} alt={label}/>:<span>Chưa có ảnh</span>}
+      </div>
+      <div>
+        <div className="voucher-img-actions">
+          <button type="button" className="button secondary admin-compact" disabled={disabled||uploading} onClick={()=>inputRef.current?.click()}>
+            {uploading?<LoaderCircle size={14} className="spin"/>:<Upload size={14}/>}
+            <span>{uploading?'Đang tối ưu…':'Tải ảnh lên'}</span>
+          </button>
+          {value&&(
+            <button type="button" className="text-button" disabled={disabled||uploading} onClick={()=>onChange('')}>
+              <X size={14}/>Bỏ ảnh
+            </button>
+          )}
+        </div>
+        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="visually-hidden" onChange={e=>onFile(e.target.files?.[0])}/>
+        <label style={{margin:0}}>
+          {label} (tải ảnh lên hoặc dán link trực tiếp / Google Drive)
+          <input value={value} maxLength={2000} disabled={disabled||uploading} placeholder="/images/voucher/… hoặc https://…" onChange={e=>onChange(e.target.value)}/>
+        </label>
+        {uploadError&&<p className="error-message" role="alert" style={{marginTop:6}}>{uploadError}</p>}
+      </div>
+    </div>
+  );
 }
 
 export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>void}){
   const [subTab,setSubTab]=useState<SubTab>('registrations');
   const [data,setData]=useState<VoucherOverview|null>(null);
+  const [eventDraft,setEventDraft]=useState<VoucherEventConfig|null>(null);
   const [loading,setLoading]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -76,7 +134,6 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
   // Filters
   const [regSearch,setRegSearch]=useState('');
   const [regStatus,setRegStatus]=useState('pending');
-  const [regGroup,setRegGroup]=useState('');
   const [issuedSearch,setIssuedSearch]=useState('');
   const [issuedStatus,setIssuedStatus]=useState('all');
   const [typeSearch,setTypeSearch]=useState('');
@@ -101,7 +158,6 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
   const [directName,setDirectName]=useState('');
   const [directPhone,setDirectPhone]=useState('');
   const [directOrg,setDirectOrg]=useState('');
-  const [directGroup,setDirectGroup]=useState<VoucherCustomerGroup>('individual');
 
   // Edit issued voucher state
   const [editIssuedStatus,setEditIssuedStatus]=useState<VoucherRawStatus>('unused');
@@ -110,18 +166,18 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
   const [editIssuedExpires,setEditIssuedExpires]=useState('');
   const [editIssuedNote,setEditIssuedNote]=useState('');
 
-  async function load(params?:{rs?:string;rq?:string;rg?:string;is?:string;iq?:string}){
+  async function load(params?:{rs?:string;rq?:string;is?:string;iq?:string;syncEvent?:boolean}){
     setLoading(true);
     setError('');
     try{
       const sp=new URLSearchParams();
       sp.set('regStatus',params?.rs??regStatus);
       if((params?.rq??regSearch).trim())sp.set('regSearch',(params?.rq??regSearch).trim());
-      if(params?.rg??regGroup)sp.set('regGroup',params?.rg??regGroup);
       sp.set('issuedStatus',params?.is??issuedStatus);
       if((params?.iq??issuedSearch).trim())sp.set('issuedSearch',(params?.iq??issuedSearch).trim());
       const next=await api<VoucherOverview>('admin/vouchers?'+sp.toString());
       setData(next);
+      if(!eventDraft||params?.syncEvent)setEventDraft(JSON.parse(JSON.stringify(next.eventConfig)));
       onChangeCount?.(next.counts.pendingRegistrations);
       return next;
     }catch(err){
@@ -135,7 +191,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
   useEffect(()=>{
     const t=setTimeout(()=>{load();},180);
     return()=>clearTimeout(t);
-  },[regStatus,regSearch,regGroup,issuedStatus,issuedSearch]);
+  },[regStatus,regSearch,issuedStatus,issuedSearch]);
 
   const activeTypes=useMemo(()=>(data?.types||[]).filter(t=>t.active),[data]);
   const selectedReg=useMemo(()=>data?.registrations.find(r=>r.id===selectedRegId)||null,[data,selectedRegId]);
@@ -182,7 +238,6 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
     setDirectName('');
     setDirectPhone('');
     setDirectOrg('');
-    setDirectGroup('individual');
     setError('');
     setMessage('');
   }
@@ -262,7 +317,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
     try{
       const issued=await api<IssuedVoucher>('admin/vouchers/issue','POST',{
         voucherTypeId:issueTypeId,
-        customerGroup:directGroup,
+        customerGroup:'individual',
         customerName:directName.trim(),
         customerPhone:directPhone.trim(),
         customerOrg:directOrg.trim(),
@@ -309,7 +364,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
     if(!editingType||busy)return;
     setBusy(true);setError('');setMessage('');
     try{
-      const saved=await api<VoucherType>('admin/vouchers/types','PUT',editingType);
+      const saved=await api<VoucherType>('admin/vouchers/types','PUT',{...editingType,customerGroups:['individual','organization','partner']});
       setIsNewType(false);
       setConfirmDeleteType(false);
       setEditingType(saved);
@@ -338,6 +393,56 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
     }
   }
 
+  function updateTier(index:number,patch:Partial<VoucherShowcaseTier>){
+    if(!eventDraft)return;
+    setEventDraft({...eventDraft,tiers:eventDraft.tiers.map((t,i)=>i===index?{...t,...patch}:t)});
+  }
+  function moveTier(index:number,dir:-1|1){
+    if(!eventDraft)return;
+    const nextIdx=index+dir;
+    if(nextIdx<0||nextIdx>=eventDraft.tiers.length)return;
+    const list=[...eventDraft.tiers];
+    const tmp=list[index];
+    list[index]=list[nextIdx];
+    list[nextIdx]=tmp;
+    setEventDraft({...eventDraft,tiers:list});
+  }
+  function addTier(){
+    if(!eventDraft||eventDraft.tiers.length>=12)return;
+    setEventDraft({
+      ...eventDraft,
+      tiers:[...eventDraft.tiers,{
+        id:'tier_'+Date.now().toString(36),
+        title:'',
+        priceLabel:'',
+        amount:2000000,
+        orchidSummary:'',
+        img:'',
+        active:true
+      }]
+    });
+  }
+  function removeTier(index:number){
+    if(!eventDraft||eventDraft.tiers.length<=1)return;
+    setEventDraft({...eventDraft,tiers:eventDraft.tiers.filter((_,i)=>i!==index)});
+  }
+
+  async function saveEventConfig(e:React.FormEvent){
+    e.preventDefault();
+    if(!eventDraft||busy)return;
+    setBusy(true);setError('');setMessage('');
+    try{
+      const saved=await api<VoucherEventConfig>('admin/vouchers/event-config','PUT',eventDraft);
+      setEventDraft(saved);
+      setMessage('Đã cập nhật trang /event/voucher và các cấp độ chậu lan.');
+      await load({syncEvent:true});
+    }catch(err){
+      setError((err as Error).message);
+    }finally{
+      setBusy(false);
+    }
+  }
+
   const origin=typeof window!=='undefined'?window.location.origin:'https://dathoa.smee.vn';
   const qrUrl=editingType&&!isNewType
     ? `${origin}/event/voucher?type=${encodeURIComponent(editingType.id)}${qrSource.trim()?'&src='+encodeURIComponent(qrSource.trim()):''}`
@@ -358,6 +463,10 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
           <span>Loại voucher & link QR</span>
           <b>{data?.counts.types??0}</b>
         </button>
+        <button type="button" className={subTab==='eventPage'?'active':''} onClick={()=>{setSubTab('eventPage');setError('');setMessage('');}}>
+          <span>Trang /event/voucher</span>
+          <b>{eventDraft?.tiers.filter(t=>t.active).length??data?.eventConfig?.tiers.filter(t=>t.active).length??0}</b>
+        </button>
       </nav>
 
       {error&&<p className="error-message" role="alert">{error}</p>}
@@ -373,10 +482,6 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
               <option value="rejected">Không duyệt</option>
               <option value="all">Tất cả đăng ký</option>
             </select>
-            <select aria-label="Lọc nhóm khách" value={regGroup} onChange={e=>setRegGroup(e.target.value)}>
-              <option value="">Mọi nhóm khách</option>
-              {voucherCustomerGroupOrder.map(g=><option key={g} value={g}>{voucherCustomerGroups[g]}</option>)}
-            </select>
             <button type="button" className="button secondary admin-compact" disabled={loading} onClick={()=>load()}><RefreshCw size={15}/>Tải lại</button>
           </div>
 
@@ -384,7 +489,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
             <div className="admin-list-pane">
               <div className="admin-list-caption">
                 <strong>{data?.registrations.length||0} đăng ký</strong>
-                <span>{loading?'Đang tải…':'Quét QR /event/voucher'}</span>
+                <span>{loading?'Đang tải…':'Từ trang /event/voucher'}</span>
               </div>
               <div className="admin-list">
                 {(data?.registrations||[]).map(r=>(
@@ -392,7 +497,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
                     <div className="voucher-admin-list-row">
                       <div>
                         <strong>{r.name} · {r.phone}</strong>
-                        <small>{voucherCustomerGroups[r.customerGroup]}{r.organization?' · '+r.organization:''}</small>
+                        {r.organization&&<small>{r.organization}</small>}
                         <small>Nhu cầu: {r.desiredAmount!=null?money(r.desiredAmount):r.budgetLabel} · Nguồn: {r.sourceChannel}</small>
                         {r.issuedVoucher&&<small className="voucher-code-mono">{r.issuedVoucher.code}</small>}
                       </div>
@@ -412,12 +517,11 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
                 </div>
 
                 <dl className="voucher-detail-dl">
-                  <div><dt>Nhóm khách hàng</dt><dd>{voucherCustomerGroups[selectedReg.customerGroup]}</dd></div>
                   <div><dt>Người liên hệ</dt><dd>{selectedReg.name}</dd></div>
                   <div><dt>Số điện thoại / Zalo</dt><dd>{selectedReg.phone}</dd></div>
                   {selectedReg.organization&&<div><dt>Đơn vị / công ty</dt><dd>{selectedReg.organization}</dd></div>}
                   {selectedReg.email&&<div><dt>Email</dt><dd>{selectedReg.email}</dd></div>}
-                  <div><dt>Nhu cầu dự kiến</dt><dd>{selectedReg.desiredAmount!=null?money(selectedReg.desiredAmount):'—'}{selectedReg.budgetLabel?' ('+selectedReg.budgetLabel+')':''}</dd></div>
+                  <div><dt>Nhu cầu dự kiến</dt><dd>{selectedReg.desiredAmount!=null?money(selectedReg.desiredAmount):'—'}{selectedReg.budgetLabel?' · '+selectedReg.budgetLabel:''}</dd></div>
                   {selectedReg.note&&<div><dt>Ghi chú khách</dt><dd>{selectedReg.note}</dd></div>}
                   <div><dt>Nguồn quét QR</dt><dd>{selectedReg.sourceChannel}{selectedReg.sourceVoucherTypeId?' · '+selectedReg.sourceVoucherTypeId:''}</dd></div>
                   <div><dt>Thời gian đăng ký</dt><dd>{fmtDateTime(selectedReg.createdAt)}</dd></div>
@@ -459,7 +563,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
                       )}
 
                       <label>
-                        Loại voucher duyệt cấp (admin có quyền chọn bất kỳ loại nào)
+                        Loại voucher duyệt cấp (admin toàn quyền chọn loại phù hợp)
                         <select value={issueTypeId} required onChange={e=>{
                           const id=e.target.value;
                           setIssueTypeId(id);
@@ -507,7 +611,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
             ):(
               <div className="admin-panel">
                 <h2>Chọn một đăng ký để duyệt cấp voucher</h2>
-                <p className="admin-note">Hệ thống tự đề xuất loại voucher phù hợp theo số tiền khách đăng ký, nhưng bạn luôn có toàn quyền chọn hạng voucher và hạn dùng trước khi cấp mã riêng.</p>
+                <p className="admin-note">Hệ thống tự đề xuất loại voucher khớp ngân sách khách đăng ký, nhưng bạn luôn chủ động chọn hạng ưu đãi, mức giảm cụ thể và hạn sử dụng trước khi cấp mã riêng.</p>
               </div>
             )}
           </div>
@@ -555,15 +659,12 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
               <form className="admin-panel" onSubmit={submitDirectIssue}>
                 <fieldset className="admin-form-fields" disabled={busy}>
                   <h2>Cấp mã voucher trực tiếp</h2>
-                  <p className="admin-note">Dùng khi cần tạo ngay mã voucher riêng cho khách liên hệ qua Zalo / cửa hàng mà không qua form quét QR.</p>
+                  <p className="admin-note">Dùng khi cần tạo ngay mã voucher riêng cho khách liên hệ qua Zalo / cửa hàng mà không cần qua form quét QR.</p>
                   <div className="field-grid">
                     <label>Tên khách hàng<input required maxLength={150} value={directName} onChange={e=>setDirectName(e.target.value)}/></label>
                     <label>Số điện thoại<input required type="tel" pattern={phonePattern} maxLength={30} value={directPhone} onChange={e=>setDirectPhone(e.target.value)}/></label>
                   </div>
-                  <div className="field-grid">
-                    <label>Nhóm khách<select value={directGroup} onChange={e=>setDirectGroup(e.target.value as VoucherCustomerGroup)}>{voucherCustomerGroupOrder.map(g=><option key={g} value={g}>{voucherCustomerGroups[g]}</option>)}</select></label>
-                    <label>Đơn vị / công ty (tùy chọn)<input maxLength={200} value={directOrg} onChange={e=>setDirectOrg(e.target.value)}/></label>
-                  </div>
+                  <label>Đơn vị / công ty (tùy chọn)<input maxLength={200} value={directOrg} onChange={e=>setDirectOrg(e.target.value)}/></label>
                   <label>Loại voucher<select required value={issueTypeId} onChange={e=>{const id=e.target.value;setIssueTypeId(id);const vt=data?.types.find(t=>t.id===id);setIssueExpiresAt(addDaysInput(vt?.validDays));}}>{(data?.types||[]).map(t=><option key={t.id} value={t.id}>{t.name} — {formatBenefitSummary(t)}</option>)}</select></label>
                   <div className="field-grid">
                     <label>Mức ưu đãi cụ thể (tùy chọn)<input maxLength={160} placeholder="Để trống dùng mức mặc định" value={issueBenefitOverride} onChange={e=>setIssueBenefitOverride(e.target.value)}/></label>
@@ -600,7 +701,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
 
                 <dl className="voucher-detail-dl">
                   <div><dt>Khách hàng</dt><dd>{selectedIssued.customerName} · {selectedIssued.customerPhone}</dd></div>
-                  <div><dt>Nhóm</dt><dd>{voucherCustomerGroups[selectedIssued.customerGroup]}{selectedIssued.customerOrg?' · '+selectedIssued.customerOrg:''}</dd></div>
+                  {selectedIssued.customerOrg&&<div><dt>Đơn vị / công ty</dt><dd>{selectedIssued.customerOrg}</dd></div>}
                   <div><dt>Ngày cấp</dt><dd>{fmtDateTime(selectedIssued.issuedAt)}</dd></div>
                   <div><dt>Hạn sử dụng</dt><dd>{selectedIssued.expiresAt?fmtDateTime(selectedIssued.expiresAt):'Không giới hạn'}</dd></div>
                   {selectedIssued.usedAt&&<div><dt>Thời điểm sử dụng</dt><dd>{fmtDateTime(selectedIssued.usedAt)}</dd></div>}
@@ -661,8 +762,8 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
           <div className="admin-grid">
             <div className="admin-list-pane">
               <div className="admin-list-caption">
-                <strong>{filteredTypes.length} loại voucher</strong>
-                <span>Mỗi loại có ID và link QR riêng</span>
+                <strong>{filteredTypes.length} loại voucher nội bộ</strong>
+                <span>Không hiển thị bảng này cho khách</span>
               </div>
               <div className="admin-list">
                 {filteredTypes.map(t=>(
@@ -673,7 +774,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
                         <small>ID: {t.id} · Tiền tố mã: {t.codePrefix}</small>
                         <small>{formatBenefitSummary(t)} · {formatOrderRange(t.minOrderAmount,t.maxOrderAmount)}</small>
                       </div>
-                      <span className={'voucher-status-pill '+(t.active?'unused':'used')}>{t.active?'Đang bật':'Đang ẩn'}</span>
+                      <span className={'voucher-status-pill '+(t.active?'unused':'used')}>{t.active?'Đang dùng':'Đang ẩn'}</span>
                     </div>
                   </button>
                 ))}
@@ -683,12 +784,12 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
             {editingType?(
               <form className="admin-panel" onSubmit={saveType}>
                 <fieldset className="admin-form-fields" disabled={busy}>
-                  <h2>{isNewType?'Tạo loại voucher mới':'Biên tập loại voucher'}</h2>
+                  <h2>{isNewType?'Tạo loại voucher mới':'Biên tập loại voucher nội bộ'}</h2>
 
                   {!isNewType&&(
                     <div className="voucher-qr-box">
                       <h3><QrCode size={15} style={{verticalAlign:'-2px',marginRight:6}}/>Đường dẫn gắn mã QR cho loại voucher này</h3>
-                      <p>Dùng link bên dưới để tạo mã QR in lên thiệp hoặc đăng online. Khi khách quét sẽ vào thẳng trang <strong>/event/voucher</strong> và tự ghi nhận nguồn quét.</p>
+                      <p>Dùng link bên dưới để tạo mã QR in lên thiệp hoặc đăng online. Khách quét sẽ vào trang <strong>/event/voucher</strong> (không bị lộ bảng hạng voucher), hệ thống tự ghi nhận nguồn quét cho admin.</p>
                       <div className="voucher-qr-controls">
                         <select aria-label="Chọn nguồn QR" value={['thiep-in','online','facebook','zalo','cua-hang'].includes(qrSource)?qrSource:'custom'} onChange={e=>setQrSource(e.target.value==='custom'?'':e.target.value)}>
                           <option value="thiep-in">Thiệp in (thiep-in)</option>
@@ -723,27 +824,6 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
                     <input required maxLength={150} placeholder="VD: Voucher Quà tặng doanh nghiệp" value={editingType.name} onChange={e=>setEditingType({...editingType,name:e.target.value})}/>
                   </label>
 
-                  <div>
-                    <span style={{fontSize:13,fontWeight:500,color:'#3a523c'}}>Nhóm khách hàng phù hợp (dùng để gợi ý duyệt)</span>
-                    <div className="voucher-group-checks">
-                      {voucherCustomerGroupOrder.map(g=>(
-                        <label key={g}>
-                          <input
-                            type="checkbox"
-                            checked={editingType.customerGroups.includes(g)}
-                            onChange={e=>{
-                              const next=e.target.checked
-                                ? [...editingType.customerGroups,g]
-                                : editingType.customerGroups.filter(x=>x!==g);
-                              setEditingType({...editingType,customerGroups:next});
-                            }}
-                          />
-                          <span>{voucherCustomerGroups[g]}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
                   <div className="field-grid">
                     <label>
                       Nhãn ưu đãi
@@ -768,7 +848,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
 
                   <div className="field-grid">
                     <label>
-                      Đơn hàng tối thiểu (đ)
+                      Đơn hàng tối thiểu (đ · dùng để tự đề xuất theo ngân sách khách)
                       <input type="number" min="0" step="100000" required value={editingType.minOrderAmount} onChange={e=>setEditingType({...editingType,minOrderAmount:Number(e.target.value)||0})}/>
                     </label>
                     <label>
@@ -783,19 +863,19 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
                       <input type="number" min="1" max="3650" value={editingType.validDays??''} onChange={e=>setEditingType({...editingType,validDays:e.target.value===''?null:Number(e.target.value)})}/>
                     </label>
                     <label>
-                      Thứ tự hiển thị
+                      Thứ tự sắp xếp
                       <input type="number" min="0" max="9999" value={editingType.sortOrder} onChange={e=>setEditingType({...editingType,sortOrder:Number(e.target.value)||0})}/>
                     </label>
                   </div>
 
                   <label>
-                    Mô tả điều kiện hiển thị cho khách
+                    Điều kiện áp dụng (dùng cho nội bộ & tin nhắn gửi khách)
                     <textarea rows={3} maxLength={1000} value={editingType.description} onChange={e=>setEditingType({...editingType,description:e.target.value})}/>
                   </label>
 
                   <label className="check-label">
                     <input type="checkbox" checked={editingType.active} onChange={e=>setEditingType({...editingType,active:e.target.checked})}/>
-                    <span>Hiển thị loại voucher này trên trang /event/voucher và dùng để đề xuất duyệt</span>
+                    <span>Đang áp dụng để gợi ý và duyệt cấp voucher</span>
                   </label>
 
                   <div className="voucher-inline-actions">
@@ -814,7 +894,7 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
             ):(
               <div className="admin-panel">
                 <h2>Chọn loại voucher để biên tập hoặc lấy link QR</h2>
-                <p className="admin-note">Đường dẫn chung của sự kiện voucher: <strong>{origin}/event/voucher</strong>. Chọn từng loại bên trái để lấy link QR riêng theo từng mẫu thiệp và kênh quảng bá.</p>
+                <p className="admin-note">Bảng hạng voucher chỉ dùng nội bộ để admin duyệt cấp theo mức tiền khách đăng ký — không hiện công khai cho khách. Đường dẫn chung của sự kiện: <strong>{origin}/event/voucher</strong>.</p>
                 <button type="button" className="button secondary" style={{marginTop:10}} onClick={()=>copyText('base-qr',origin+'/event/voucher')}>
                   {copiedKey==='base-qr'?<><Check size={14}/>Đã copy link chung</>:<><Copy size={14}/>Copy link /event/voucher</>}
                 </button>
@@ -822,6 +902,112 @@ export function AdminVouchers({onChangeCount}:{onChangeCount?:(pending:number)=>
             )}
           </div>
         </>
+      )}
+
+      {subTab==='eventPage'&&eventDraft&&(
+        <form className="admin-panel voucher-event-editor" onSubmit={saveEventConfig}>
+          <fieldset className="admin-form-fields" disabled={busy}>
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}>
+              <div>
+                <h2 style={{margin:0}}>Nội dung & cấp độ chậu lan trên /event/voucher</h2>
+                <p className="admin-note" style={{marginTop:4}}>Tự soạn tiêu đề, ảnh bìa và các thẻ dáng chậu lan theo tầm ngân sách mà khách nhìn thấy khi quét mã QR.</p>
+              </div>
+              <a className="button secondary admin-compact" href="/event/voucher" target="_blank" rel="noreferrer">
+                <ExternalLink size={14}/>Xem trang khách
+              </a>
+            </div>
+
+            <div className="field-grid">
+              <label>
+                Tên thương hiệu hiển thị đầu trang
+                <input required maxLength={80} value={eventDraft.brandName} onChange={e=>setEventDraft({...eventDraft,brandName:e.target.value})}/>
+              </label>
+              <label>
+                Dòng mở đầu phía trên tiêu đề
+                <input maxLength={120} value={eventDraft.eyebrow} onChange={e=>setEventDraft({...eventDraft,eyebrow:e.target.value})}/>
+              </label>
+            </div>
+
+            <label>
+              Tiêu đề chính
+              <input required maxLength={160} value={eventDraft.headline} onChange={e=>setEventDraft({...eventDraft,headline:e.target.value})}/>
+            </label>
+
+            <label>
+              Lời giới thiệu ngắn
+              <textarea rows={2} maxLength={500} value={eventDraft.subtitle} onChange={e=>setEventDraft({...eventDraft,subtitle:e.target.value})}/>
+            </label>
+
+            <VoucherImagePicker
+              label="Ảnh bìa đầu trang"
+              value={eventDraft.heroImage}
+              disabled={busy}
+              onChange={url=>setEventDraft({...eventDraft,heroImage:url})}
+            />
+
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap',marginTop:8}}>
+              <h3 style={{margin:0,fontSize:16,color:'#234432'}}>Các cấp độ chậu lan theo ngân sách ({eventDraft.tiers.length})</h3>
+              <button type="button" className="button secondary admin-compact" disabled={busy||eventDraft.tiers.length>=12} onClick={addTier}>
+                <Plus size={14}/>Thêm cấp độ lan
+              </button>
+            </div>
+
+            <div className="voucher-tier-editor-list">
+              {eventDraft.tiers.map((tier,idx)=>(
+                <div className="voucher-tier-editor-item" key={tier.id}>
+                  <div className="voucher-tier-editor-head">
+                    <strong>{tier.title||'Cấp độ chậu lan mới'}{tier.priceLabel?' · '+tier.priceLabel:''}</strong>
+                    <div className="voucher-tier-editor-controls">
+                      <button type="button" className="button secondary admin-compact" disabled={idx===0} onClick={()=>moveTier(idx,-1)} aria-label="Đưa lên"><ArrowUp size={14}/></button>
+                      <button type="button" className="button secondary admin-compact" disabled={idx===eventDraft.tiers.length-1} onClick={()=>moveTier(idx,1)} aria-label="Đưa xuống"><ArrowDown size={14}/></button>
+                      {eventDraft.tiers.length>1&&(
+                        <button type="button" className="voucher-danger-btn" style={{minHeight:34,padding:'4px 10px'}} onClick={()=>removeTier(idx)}><Trash2 size={14}/></button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="field-grid">
+                    <label>
+                      Tên dáng / cấp độ chậu lan
+                      <input required maxLength={120} placeholder="VD: Chậu thanh lịch & khai trương" value={tier.title} onChange={e=>updateTier(idx,{title:e.target.value})}/>
+                    </label>
+                    <label>
+                      Khoảng ngân sách hiển thị trên thẻ
+                      <input required maxLength={80} placeholder="VD: 1,8 – 5 triệu" value={tier.priceLabel} onChange={e=>updateTier(idx,{priceLabel:e.target.value})}/>
+                    </label>
+                  </div>
+
+                  <div className="field-grid">
+                    <label>
+                      Mức tiền đại diện để gợi ý duyệt voucher (đ)
+                      <input type="number" min="0" step="100000" required value={tier.amount} onChange={e=>updateTier(idx,{amount:Number(e.target.value)||0})}/>
+                    </label>
+                    <label className="check-label" style={{alignSelf:'end',minHeight:42}}>
+                      <input type="checkbox" checked={tier.active} onChange={e=>updateTier(idx,{active:e.target.checked})}/>
+                      <span>Hiển thị cấp độ này cho khách</span>
+                    </label>
+                  </div>
+
+                  <label>
+                    Mô tả loại lan & dáng chậu khách nhận được ở tầm giá này
+                    <textarea rows={2} maxLength={400} placeholder="VD: Hồ điệp 7–12 cành phối lá phụ, chậu gốm nghệ thuật…" value={tier.orchidSummary} onChange={e=>updateTier(idx,{orchidSummary:e.target.value})}/>
+                  </label>
+
+                  <VoucherImagePicker
+                    label="Ảnh hoa lan minh họa"
+                    value={tier.img}
+                    disabled={busy}
+                    onChange={url=>updateTier(idx,{img:url})}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="voucher-inline-actions">
+              <button type="submit" className="button primary" disabled={busy}><Save size={15}/>{busy?'Đang lưu…':'Lưu giao diện /event/voucher'}</button>
+            </div>
+          </fieldset>
+        </form>
       )}
     </div>
   );

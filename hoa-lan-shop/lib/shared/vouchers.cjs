@@ -22,14 +22,83 @@
     expired: 'Hết hiệu lực'
   };
 
-  const voucherBudgetPresets = [
-    { id: '1m_1_8m', label: '1 – 1,8 triệu', amount: 1500000 },
-    { id: '1_5m_3m', label: '1,5 – 3 triệu', amount: 2500000 },
-    { id: '3m_5m', label: '3 – 5 triệu', amount: 4000000 },
-    { id: '5m_15m', label: '5 – 15 triệu', amount: 10000000 },
-    { id: '10m_100m', label: '10 – 100 triệu', amount: 30000000 },
-    { id: 'over_100m', label: 'Trên 100 triệu', amount: 120000000 }
-  ];
+  const defaultVoucherEventConfig = {
+    brandName: 'Van Orchids',
+    eyebrow: 'Ưu đãi dành riêng từ Van Orchids',
+    headline: 'Chọn tầm chậu lan ưng ý, nhận mã ưu đãi cá nhân',
+    subtitle: 'Chia sẻ tầm ngân sách và phong cách chậu bạn đang hướng tới. Chuyên viên của chúng tôi sẽ gửi riêng mã ưu đãi phù hợp nhất qua Zalo hoặc điện thoại.',
+    heroImage: '/images/voucher/hero-orchid.jpg',
+    tiers: [
+      {
+        id: 'tier_compact',
+        title: 'Chậu tinh gọn để bàn',
+        priceLabel: '1 – 1,8 triệu',
+        amount: 1500000,
+        orchidSummary: 'Hồ điệp 3–5 cành tuyển chọn, chậu sứ dáng gọn thanh lịch cho bàn làm việc hoặc quà tặng tinh tế.',
+        img: '/images/voucher/tier-compact.jpg',
+        active: true
+      },
+      {
+        id: 'tier_family',
+        title: 'Chậu thanh lịch & khai trương',
+        priceLabel: '1,8 – 5 triệu',
+        amount: 3000000,
+        orchidSummary: 'Hồ điệp 7–12 cành phối màu hài hòa cùng cây lá phụ và chậu gốm nghệ thuật, nổi bật phòng khách và sảnh đón.',
+        img: '/images/voucher/tier-family.jpg',
+        active: true
+      },
+      {
+        id: 'tier_vip',
+        title: 'Chậu nghệ thuật VIP',
+        priceLabel: '5 – 15 triệu',
+        amount: 10000000,
+        orchidSummary: 'Hồ điệp cao cấp 15–30 cành ghép lũa tự nhiên hoặc chậu lớn thiết kế riêng, sang trọng cho biệt thự và đối tác quan trọng.',
+        img: '/images/voucher/tier-vip.jpg',
+        active: true
+      },
+      {
+        id: 'tier_corporate',
+        title: 'Quà tặng doanh nghiệp & đặt số lượng',
+        priceLabel: 'Từ 15 triệu trở lên',
+        amount: 30000000,
+        orchidSummary: 'Bộ chậu quà tặng thiết kế đồng bộ theo nhận diện doanh nghiệp, sự kiện lớn hoặc đặt định kỳ theo đợt.',
+        img: '/images/voucher/tier-corporate.jpg',
+        active: true
+      }
+    ]
+  };
+
+  const voucherBudgetPresets = defaultVoucherEventConfig.tiers.map(t => ({
+    id: t.id,
+    label: t.priceLabel,
+    amount: t.amount
+  }));
+
+  function normalizeVoucherEventConfig(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const tiersRaw = Array.isArray(src.tiers) ? src.tiers : defaultVoucherEventConfig.tiers;
+    const tiers = tiersRaw
+      .filter(t => t && typeof t === 'object')
+      .map((t, idx) => ({
+        id: String(t.id || ('tier_' + (idx + 1))).trim(),
+        title: String(t.title || '').trim(),
+        priceLabel: String(t.priceLabel || '').trim(),
+        amount: Math.max(0, Math.round(Number(t.amount) || 0)),
+        orchidSummary: String(t.orchidSummary || '').trim(),
+        img: String(t.img || '').trim(),
+        active: t.active !== false
+      }))
+      .filter(t => t.id && (t.title || t.priceLabel));
+
+    return {
+      brandName: String(src.brandName || defaultVoucherEventConfig.brandName).trim() || defaultVoucherEventConfig.brandName,
+      eyebrow: String(src.eyebrow || defaultVoucherEventConfig.eyebrow).trim() || defaultVoucherEventConfig.eyebrow,
+      headline: String(src.headline || defaultVoucherEventConfig.headline).trim() || defaultVoucherEventConfig.headline,
+      subtitle: String(src.subtitle || defaultVoucherEventConfig.subtitle).trim() || defaultVoucherEventConfig.subtitle,
+      heroImage: src.heroImage !== undefined ? String(src.heroImage || '').trim() : defaultVoucherEventConfig.heroImage,
+      tiers: tiers.length ? tiers : defaultVoucherEventConfig.tiers.map(t => ({ ...t }))
+    };
+  }
 
   const defaultVoucherTypes = [
     {
@@ -60,7 +129,7 @@
       minOrderAmount: 1500000,
       maxOrderAmount: 3000000,
       validDays: 30,
-      description: 'Ưu đãi dành cho khách cá nhân, gia đình đặt chậu lan từ 1.500.000 đến 3.000.000 đ.',
+      description: 'Ưu đãi dành cho khách đặt chậu lan từ 1.500.000 đến 3.000.000 đ.',
       active: true,
       sortOrder: 2
     },
@@ -76,7 +145,7 @@
       minOrderAmount: 3000000,
       maxOrderAmount: 15000000,
       validDays: 60,
-      description: 'Chiết khấu dành cho cộng tác viên, đối tác và đại lý nhỏ nhập đơn từ 3.000.000 đến 15.000.000 đ mỗi đợt.',
+      description: 'Chiết khấu dành cho đơn từ 3.000.000 đến 15.000.000 đ mỗi đợt.',
       active: true,
       sortOrder: 3
     },
@@ -92,7 +161,7 @@
       minOrderAmount: 5000000,
       maxOrderAmount: 15000000,
       validDays: 60,
-      description: 'Ưu đãi cao cấp dành cho khách hàng VIP đặt đơn từ 5.000.000 đến 15.000.000 đ.',
+      description: 'Ưu đãi cao cấp dành cho đơn từ 5.000.000 đến 15.000.000 đ.',
       active: true,
       sortOrder: 4
     },
@@ -108,7 +177,7 @@
       minOrderAmount: 10000000,
       maxOrderAmount: 100000000,
       validDays: 60,
-      description: 'Ưu đãi dành cho tập thể và doanh nghiệp đặt quà tặng từ 10.000.000 đến 100.000.000 đ.',
+      description: 'Ưu đãi dành cho đơn hàng giá trị từ 10.000.000 đến 100.000.000 đ.',
       active: true,
       sortOrder: 5
     }
@@ -190,11 +259,12 @@
     return false;
   }
 
+  // Recommendation driven by desired order budget (and optional QR source tie-breaker),
+  // never forcing customers to classify themselves.
   function suggestVoucherTypes(types, input) {
     const active = (Array.isArray(types) ? types : []).filter(t => t && t.active && !t.deletedAt);
     if (!active.length) return { recommended: null, candidates: [] };
     const desired = input && input.desiredAmount != null && Number.isFinite(Number(input.desiredAmount)) ? Number(input.desiredAmount) : null;
-    const group = input && input.customerGroup ? String(input.customerGroup) : '';
     const sourceId = input && input.sourceVoucherTypeId ? String(input.sourceVoucherTypeId) : '';
 
     const scored = active.map(type => {
@@ -206,11 +276,11 @@
 
       if (desired != null && desired > 0) {
         if (desired >= min && (max == null || desired <= max)) {
-          score += 100;
+          // Prefer the highest-tier range whose minimum matches the customer's budget
+          score += 100 + Math.min(25, Math.round((min / Math.max(desired, 1)) * 25));
           matchedAmount = true;
           reasons.push('Khớp mức ngân sách ' + fmtVnd(desired) + ' đ');
         } else if (desired >= min && max != null && desired > max) {
-          // Higher than max of this tier; prefer tiers with higher max
           score += 55 + Math.min(20, Math.round((max / desired) * 20));
           reasons.push('Ngân sách vượt trần của hạng này');
         } else if (desired < min) {
@@ -220,16 +290,9 @@
         }
       }
 
-      const groups = Array.isArray(type.customerGroups) ? type.customerGroups : [];
-      const matchedGroup = !!(group && groups.includes(group));
-      if (matchedGroup) {
-        score += 30;
-        reasons.push('Đúng nhóm ' + (voucherCustomerGroups[group] || group));
-      }
-
       const matchedSource = !!(sourceId && type.id === sourceId);
       if (matchedSource) {
-        score += 12;
+        score += 18;
         reasons.push('Khách quét từ QR loại này');
       }
 
@@ -237,7 +300,7 @@
         type,
         score,
         matchedAmount,
-        matchedGroup,
+        matchedGroup: false,
         matchedSource,
         reason: reasons.join(' · ') || 'Hạng voucher đang áp dụng'
       };
@@ -257,6 +320,8 @@
     voucherCustomerGroupOrder,
     voucherRegistrationStatuses,
     voucherIssuedStatuses,
+    defaultVoucherEventConfig,
+    normalizeVoucherEventConfig,
     voucherBudgetPresets,
     defaultVoucherTypes,
     formatMoneyRange,

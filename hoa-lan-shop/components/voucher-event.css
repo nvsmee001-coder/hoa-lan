@@ -1,96 +1,567 @@
-/* Customer voucher event page (/event/voucher) matching dathoa.smee.vn sage-green & warm-cream system */
-.voucher-page{min-height:100vh;background:#f8f8f4;color:#273828;padding-bottom:calc(48px + env(safe-area-inset-bottom))}
-.voucher-header{position:sticky;top:0;z-index:40;background:#fffffff2;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid #e4ebde}
-.voucher-header-inner{max-width:980px;width:calc(100% - 32px);margin:0 auto;min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.voucher-brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#254935;font-family:'Noto Serif',serif;font-weight:600;font-size:19px}
-.voucher-brand-mark{width:36px;height:36px;border-radius:10px;background:#eaf1e3;color:#315d47;display:grid;place-items:center;flex-shrink:0}
-.voucher-back-link{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:99px;border:1px solid #d9e3d2;background:#fff;color:#315d47;text-decoration:none;font-size:13px;font-weight:500;min-height:38px;white-space:nowrap}
-.voucher-back-link:hover{background:#f3f7ef;border-color:#9eb592}
+/* Editorial Van Orchids luxury event styling for /event/voucher (desktop + mobile) */
+.vo-page{
+  min-height:100vh;
+  background:#f9f5ee;
+  color:#2b181d;
+  font-family:'Be Vietnam Pro',system-ui,-apple-system,sans-serif;
+  padding-bottom:calc(64px + env(safe-area-inset-bottom));
+}
 
-.voucher-shell{max-width:980px;width:calc(100% - 32px);margin:0 auto;padding-top:28px;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:28px;align-items:start}
-.voucher-intro{margin-bottom:20px}
-.voucher-eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#4f7255;margin-bottom:8px}
-.voucher-intro h1{font-family:'Noto Serif',serif;font-size:clamp(25px,3.2vw,34px);line-height:1.3;font-weight:500;color:#224230;margin:0 0 10px;letter-spacing:-.02em}
-.voucher-intro p{font-size:14px;line-height:1.7;color:#556854;margin:0}
+.vo-header{
+  position:sticky;
+  top:0;
+  z-index:40;
+  background:#fbf8f3f0;
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid #e9dfd1;
+}
+.vo-header-inner{
+  max-width:1000px;
+  width:calc(100% - 36px);
+  margin:0 auto;
+  min-height:62px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+}
+.vo-brand{
+  display:inline-flex;
+  align-items:center;
+  gap:11px;
+  text-decoration:none;
+  color:#4e1627;
+}
+.vo-brand-emblem{
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  background:#4e1627;
+  color:#e8cfa0;
+  display:grid;
+  place-items:center;
+  flex-shrink:0;
+}
+.vo-brand-text{
+  font-family:'Noto Serif',serif;
+  font-size:20px;
+  font-weight:600;
+  letter-spacing:.02em;
+  line-height:1.1;
+}
+.vo-store-link{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:8px 15px;
+  min-height:38px;
+  border-radius:99px;
+  border:1px solid #dccbb4;
+  background:#fff;
+  color:#4e1627;
+  text-decoration:none;
+  font-size:13px;
+  font-weight:500;
+  white-space:nowrap;
+  transition:background-color .15s,border-color .15s;
+}
+.vo-store-link:hover{background:#f5ede1;border-color:#c4a678}
 
-.voucher-highlight-banner{background:#edf4e7;border-left:3px solid #315d47;border-radius:8px;padding:12px 14px;margin:16px 0 0}
-.voucher-highlight-banner small{display:block;font-size:12px;color:#526b54;margin-bottom:3px}
-.voucher-highlight-banner strong{display:block;font-size:15px;color:#224432;font-weight:600}
-.voucher-highlight-banner span{display:block;font-size:13px;color:#3c5840;margin-top:3px}
+.vo-container{
+  max-width:1000px;
+  width:calc(100% - 36px);
+  margin:0 auto;
+}
 
-.voucher-form-card{background:#fff;border:1px solid #e2e9dc;border-radius:14px;padding:24px;box-shadow:0 6px 24px #1d352308}
-.voucher-form-card h2{font-family:'Noto Serif',serif;font-size:21px;font-weight:500;color:#244432;margin:0 0 6px}
-.voucher-form-lead{font-size:13px;line-height:1.6;color:#627560;margin:0 0 20px}
-.voucher-section-label{display:block;font-size:13px;font-weight:600;color:#2b4735;margin:0 0 8px}
+/* 1. Editorial Hero Banner */
+.vo-hero{
+  margin-top:24px;
+  position:relative;
+  border-radius:20px;
+  overflow:hidden;
+  background:#3b101e;
+  min-height:360px;
+  display:flex;
+  align-items:flex-end;
+  box-shadow:0 18px 48px #300d1822;
+}
+.vo-hero-img{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 38%;
+  display:block;
+}
+.vo-hero-scrim{
+  position:absolute;
+  inset:0;
+  background:linear-gradient(100deg,#2a0913e6 0%,#3a0f1dc4 46%,#2a09134d 100%),linear-gradient(to top,#22070fd9 0%,transparent 52%);
+}
+.vo-hero-content{
+  position:relative;
+  z-index:2;
+  max-width:590px;
+  padding:42px 44px;
+  color:#fdf9f2;
+}
+.vo-eyebrow{
+  display:inline-block;
+  font-size:12px;
+  font-weight:500;
+  color:#e8cfa0;
+  padding-bottom:8px;
+  margin-bottom:12px;
+  border-bottom:1px solid #e8cfa066;
+}
+.vo-hero h1{
+  font-family:'Noto Serif',serif;
+  font-size:clamp(28px,3.6vw,40px);
+  line-height:1.25;
+  font-weight:500;
+  color:#fffaf2;
+  margin:0 0 14px;
+  letter-spacing:-.015em;
+}
+.vo-hero p{
+  font-size:15px;
+  line-height:1.72;
+  color:#f2e5d4;
+  margin:0;
+}
+.vo-invite-note{
+  margin-top:16px;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:7px 13px;
+  border-radius:99px;
+  background:#ffffff17;
+  border:1px solid #e8cfa04d;
+  color:#f5e4c3;
+  font-size:12px;
+  font-weight:500;
+}
 
-.voucher-group-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:18px}
-.voucher-group-btn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:11px 12px;border-radius:10px;border:1px solid #dce5d5;background:#fafcf8;color:#364b38;text-align:left;cursor:pointer;min-height:66px;transition:background-color .15s,border-color .15s}
-.voucher-group-btn strong{font-size:13px;font-weight:600;line-height:1.35}
-.voucher-group-btn small{font-size:11px;color:#6a7b67;line-height:1.4}
-.voucher-group-btn:hover{border-color:#93af89;background:#f2f7ec}
-.voucher-group-btn.active{background:#315d47;border-color:#315d47;color:#fff}
-.voucher-group-btn.active small{color:#dbe8d9}
+/* 2. Orchid Showcase Tiers */
+.vo-section{
+  margin-top:40px;
+}
+.vo-section-head{
+  margin-bottom:20px;
+  max-width:660px;
+}
+.vo-section-head h2{
+  font-family:'Noto Serif',serif;
+  font-size:clamp(22px,2.5vw,28px);
+  line-height:1.3;
+  font-weight:500;
+  color:#3b111e;
+  margin:0 0 6px;
+}
+.vo-section-head p{
+  font-size:14px;
+  line-height:1.68;
+  color:#665056;
+  margin:0;
+}
 
-.voucher-fields{display:grid;gap:14px}
-.voucher-field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.voucher-fields label{display:grid;gap:6px;font-size:13px;font-weight:500;color:#314836}
-.voucher-fields label span.opt{font-weight:400;color:#738470;font-size:12px}
-.voucher-fields input,.voucher-fields textarea{width:100%;border:1px solid #d7e1d0;border-radius:9px;background:#fff;color:#243526;padding:10px 12px;font-size:16px;line-height:1.45;min-height:44px;transition:border-color .15s}
-.voucher-fields textarea{min-height:80px;resize:vertical}
-.voucher-fields input:focus,.voucher-fields textarea:focus{outline:none;border-color:#315d47;box-shadow:0 0 0 3px #315d471c}
+.vo-tier-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:18px;
+}
+.vo-tier-card{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  text-align:left;
+  padding:0;
+  border-radius:16px;
+  overflow:hidden;
+  background:#fff;
+  border:1.5px solid #e7ddd0;
+  cursor:pointer;
+  transition:border-color .18s,box-shadow .18s,transform .18s;
+}
+.vo-tier-card:hover{
+  border-color:#c6a36b;
+  box-shadow:0 12px 30px #3a121f14;
+  transform:translateY(-2px);
+}
+.vo-tier-card.selected{
+  border-color:#4e1627;
+  box-shadow:0 0 0 2px #4e162724,0 14px 32px #4e16271c;
+}
+.vo-tier-media{
+  position:relative;
+  width:100%;
+  aspect-ratio:4/3;
+  background:#efe7dc;
+  overflow:hidden;
+}
+.vo-tier-media img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;
+  transition:transform .35s ease;
+}
+.vo-tier-card:hover .vo-tier-media img{
+  transform:scale(1.03);
+}
+.vo-tier-media-fallback{
+  width:100%;
+  height:100%;
+  display:grid;
+  place-items:center;
+  color:#8f7268;
+  background:linear-gradient(145deg,#efe6d9,#e5d6c3);
+}
+.vo-tier-price-tag{
+  position:absolute;
+  left:14px;
+  bottom:12px;
+  padding:6px 12px;
+  border-radius:99px;
+  background:#2d0c16db;
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+  color:#f6e2bb;
+  font-size:13px;
+  font-weight:600;
+  letter-spacing:.01em;
+}
+.vo-tier-check{
+  position:absolute;
+  top:12px;
+  right:12px;
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  background:#4e1627;
+  color:#f5dfb3;
+  display:grid;
+  place-items:center;
+  box-shadow:0 4px 12px #1c050c40;
+}
+.vo-tier-body{
+  padding:16px 18px 18px;
+  display:grid;
+  gap:6px;
+  flex:1;
+}
+.vo-tier-body h3{
+  font-family:'Noto Serif',serif;
+  font-size:18px;
+  font-weight:500;
+  color:#34101b;
+  margin:0;
+  line-height:1.35;
+}
+.vo-tier-body p{
+  font-size:13px;
+  line-height:1.65;
+  color:#665257;
+  margin:0;
+}
 
-.voucher-budget-block{padding-top:16px;margin-top:4px;border-top:1px solid #eaf0e5}
-.voucher-preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
-.voucher-preset-btn{min-height:40px;padding:8px 10px;border-radius:9px;border:1px solid #dce5d5;background:#fafcf8;color:#304936;font-size:13px;font-weight:500;cursor:pointer;text-align:center;transition:background-color .15s,border-color .15s}
-.voucher-preset-btn:hover{border-color:#93af89;background:#f2f7ec}
-.voucher-preset-btn.active{background:#e7f1e1;border-color:#315d47;color:#214632;font-weight:600}
-.voucher-amount-hint{font-size:12px;color:#5a7058;margin-top:2px}
+/* Custom budget bar */
+.vo-custom-budget{
+  margin-top:16px;
+  padding:16px 20px;
+  border-radius:14px;
+  background:#fffdf9;
+  border:1px solid #e6dbcd;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(220px,320px);
+  gap:14px 20px;
+  align-items:center;
+}
+.vo-custom-budget-copy strong{
+  display:block;
+  font-size:14px;
+  font-weight:600;
+  color:#3a131f;
+  margin-bottom:3px;
+}
+.vo-custom-budget-copy span{
+  display:block;
+  font-size:13px;
+  color:#6e595e;
+  line-height:1.55;
+}
+.vo-input-wrap{display:grid;gap:5px}
+.vo-amount-preview{font-size:12px;color:#7a4e2e;font-weight:500}
 
-.voucher-submit-btn{margin-top:18px;width:100%;min-height:48px;border:0;border-radius:10px;background:#315d47;color:#fff;font-size:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background-color .15s}
-.voucher-submit-btn:hover:not(:disabled){background:#264b38}
-.voucher-submit-btn:disabled{opacity:.65;cursor:not-allowed}
-.voucher-submit-note{font-size:12px;line-height:1.6;color:#6c7d68;margin:10px 0 0;text-align:center}
-.voucher-error{margin:12px 0 0;padding:11px 13px;border-radius:9px;background:#fdf1ef;border:1px solid #ecc6bf;color:#8f2b1e;font-size:13px;line-height:1.5}
+/* 3. Contact Form */
+.vo-form-card{
+  margin-top:32px;
+  background:#fff;
+  border:1px solid #e6dbcd;
+  border-radius:18px;
+  padding:32px 34px;
+  box-shadow:0 12px 36px #310f1a0d;
+}
+.vo-form-head{
+  margin-bottom:22px;
+  padding-bottom:16px;
+  border-bottom:1px solid #efe7dc;
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+}
+.vo-form-head h2{
+  font-family:'Noto Serif',serif;
+  font-size:24px;
+  font-weight:500;
+  color:#3b111e;
+  margin:0 0 5px;
+}
+.vo-form-head p{
+  font-size:14px;
+  line-height:1.6;
+  color:#675358;
+  margin:0;
+}
+.vo-selection-recap{
+  padding:8px 14px;
+  border-radius:10px;
+  background:#f8f1e6;
+  border:1px solid #e4d2b6;
+  color:#4e1627;
+  font-size:13px;
+  font-weight:600;
+}
 
-.voucher-tiers-aside{padding-top:4px}
-.voucher-tiers-aside h2{font-family:'Noto Serif',serif;font-size:19px;font-weight:500;color:#244432;margin:0 0 6px}
-.voucher-tiers-aside>p{font-size:13px;line-height:1.65;color:#627560;margin:0 0 16px}
-.voucher-tier-list{border-top:1px solid #dfe7d9}
-.voucher-tier-item{padding:14px 4px;border-bottom:1px solid #dfe7d9;display:grid;gap:4px}
-.voucher-tier-item.highlighted{background:#eef5e8;padding:14px 12px;border-radius:10px;border-bottom-color:transparent;margin:6px 0}
-.voucher-tier-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.voucher-tier-head h3{font-size:14px;font-weight:600;color:#234432;margin:0}
-.voucher-tier-groups{font-size:11px;color:#5e735c}
-.voucher-tier-value{font-size:16px;font-weight:700;color:#2a553e;line-height:1.35}
-.voucher-tier-cond{font-size:12px;color:#566954;line-height:1.5}
-.voucher-tier-extra{font-size:12px;color:#4a6b4f;line-height:1.45}
-.voucher-aside-contact{margin-top:18px;padding-top:16px;border-top:1px solid #dfe7d9}
+.vo-fields{display:grid;gap:16px}
+.vo-field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.vo-fields label,.vo-input-wrap label{
+  display:grid;
+  gap:6px;
+  font-size:13px;
+  font-weight:600;
+  color:#3d2229;
+}
+.vo-opt{font-weight:400;color:#826c71;font-size:12px}
+.vo-input{
+  width:100%;
+  min-height:46px;
+  padding:11px 14px;
+  border-radius:10px;
+  border:1px solid #dfd3c4;
+  background:#fffdfa;
+  color:#2b181d;
+  font-size:16px;
+  line-height:1.45;
+  transition:border-color .15s,box-shadow .15s;
+}
+textarea.vo-input{min-height:88px;resize:vertical}
+.vo-input:focus{
+  outline:none;
+  border-color:#681e34;
+  box-shadow:0 0 0 3px #681e341a;
+  background:#fff;
+}
 
-.voucher-success-card{max-width:620px;margin:28px auto 0;background:#fff;border:1px solid #dce6d4;border-radius:14px;padding:28px 24px;box-shadow:0 8px 28px #1d35230a}
-.voucher-success-icon{width:46px;height:46px;border-radius:12px;background:#e8f3e3;color:#2b5c42;display:grid;place-items:center;margin-bottom:14px}
-.voucher-success-card h1{font-family:'Noto Serif',serif;font-size:24px;font-weight:500;color:#224230;margin:0 0 8px}
-.voucher-success-card>p{font-size:14px;line-height:1.7;color:#526651;margin:0 0 18px}
-.voucher-success-code{background:#f3f7ef;border:1px solid #dce6d4;border-radius:10px;padding:14px 16px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.voucher-success-code small{display:block;font-size:12px;color:#5f745d}
-.voucher-success-code strong{font-size:19px;letter-spacing:.03em;color:#214632}
-.voucher-summary-dl{margin:0 0 20px;display:grid;gap:8px;border-top:1px solid #e7ede1;padding-top:14px;font-size:13px}
-.voucher-summary-dl>div{display:flex;justify-content:space-between;gap:12px}
-.voucher-summary-dl dt{color:#667864}
-.voucher-summary-dl dd{margin:0;color:#243828;font-weight:500;text-align:right;overflow-wrap:anywhere}
-.voucher-success-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.voucher-success-actions a,.voucher-success-actions button{min-height:44px;padding:10px 16px;border-radius:9px;font-size:14px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
-.voucher-btn-primary{background:#315d47;color:#fff;border:1px solid #315d47}
-.voucher-btn-secondary{background:#fff;color:#315d47;border:1px solid #d5e0cd}
+.vo-error{
+  margin:14px 0 0;
+  padding:12px 14px;
+  border-radius:10px;
+  background:#fdf2f0;
+  border:1px solid #eac2bc;
+  color:#8f251b;
+  font-size:13px;
+  line-height:1.5;
+}
+
+.vo-submit-row{
+  margin-top:22px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+}
+.vo-submit-btn{
+  min-height:50px;
+  padding:12px 28px;
+  border:0;
+  border-radius:11px;
+  background:#4e1627;
+  color:#fdf6ea;
+  font-size:15px;
+  font-weight:600;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  transition:background-color .15s,transform .12s;
+}
+.vo-submit-btn:hover:not(:disabled){background:#3a0f1c}
+.vo-submit-btn:disabled{opacity:.65;cursor:not-allowed}
+.vo-privacy-note{
+  font-size:12px;
+  line-height:1.6;
+  color:#766166;
+  margin:0;
+  max-width:440px;
+}
+
+/* 4. Confirmation Card */
+.vo-success-wrap{
+  max-width:640px;
+  margin:34px auto 0;
+}
+.vo-success-card{
+  background:#fff;
+  border:1px solid #e6dbcd;
+  border-radius:18px;
+  overflow:hidden;
+  box-shadow:0 16px 42px #310f1a12;
+}
+.vo-success-banner{
+  background:linear-gradient(125deg,#4e1627,#681e34);
+  color:#fdf8ef;
+  padding:28px 30px;
+}
+.vo-success-badge{
+  width:44px;
+  height:44px;
+  border-radius:12px;
+  background:#ffffff1c;
+  color:#ecd29f;
+  display:grid;
+  place-items:center;
+  margin-bottom:14px;
+}
+.vo-success-banner h1{
+  font-family:'Noto Serif',serif;
+  font-size:26px;
+  font-weight:500;
+  margin:0 0 8px;
+  color:#fffaf0;
+}
+.vo-success-banner p{
+  font-size:14px;
+  line-height:1.68;
+  color:#f0dfd0;
+  margin:0;
+}
+.vo-success-body{
+  padding:24px 30px 28px;
+}
+.vo-code-box{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  padding:14px 16px;
+  border-radius:12px;
+  background:#faf4ea;
+  border:1px solid #e6d5ba;
+  margin-bottom:18px;
+}
+.vo-code-box small{display:block;font-size:12px;color:#745848;margin-bottom:2px}
+.vo-code-box strong{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;letter-spacing:.04em;color:#4e1627}
+.vo-code-status{font-size:12px;font-weight:600;color:#6c462b}
+
+.vo-dl{
+  margin:0 0 20px;
+  display:grid;
+  gap:9px;
+  font-size:14px;
+  border-top:1px solid #efe7dc;
+  padding-top:14px;
+}
+.vo-dl>div{display:flex;justify-content:space-between;gap:14px}
+.vo-dl dt{color:#756065;flex-shrink:0}
+.vo-dl dd{margin:0;color:#2e191f;font-weight:600;text-align:right;overflow-wrap:anywhere}
+
+.vo-success-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:18px;
+}
+.vo-btn-primary,.vo-btn-secondary{
+  min-height:46px;
+  padding:10px 18px;
+  border-radius:10px;
+  font-size:14px;
+  font-weight:600;
+  text-decoration:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  cursor:pointer;
+}
+.vo-btn-primary{background:#4e1627;color:#fdf7ec;border:1px solid #4e1627}
+.vo-btn-secondary{background:#fff;color:#4e1627;border:1px solid #dac8b0}
+
+/* Calm footer contact on main form */
+.vo-footer-contact{
+  margin-top:28px;
+}
 
 @media(max-width:760px){
- .voucher-header-inner,.voucher-shell{width:calc(100% - 24px)}
- .voucher-shell{grid-template-columns:1fr;gap:22px;padding-top:16px}
- .voucher-form-card{padding:18px 16px}
- .voucher-group-grid{grid-template-columns:1fr;gap:8px}
- .voucher-group-btn{flex-direction:row;align-items:center;justify-content:space-between;min-height:50px;padding:11px 13px}
- .voucher-group-btn small{text-align:right}
- .voucher-field-row{grid-template-columns:1fr}
- .voucher-preset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .voucher-success-card{padding:22px 16px;margin-top:16px}
- .voucher-success-actions{display:grid;grid-template-columns:1fr}
+  .vo-header-inner,.vo-container{width:calc(100% - 24px)}
+  .vo-header-inner{min-height:56px}
+  .vo-brand-text{font-size:17px}
+  .vo-store-link{padding:7px 11px;font-size:12px;min-height:34px}
+
+  .vo-hero{
+    margin-top:14px;
+    border-radius:16px;
+    min-height:285px;
+  }
+  .vo-hero-scrim{
+    background:linear-gradient(to top,#22070ff2 0%,#350d1bc7 58%,#2a091345 100%);
+  }
+  .vo-hero-content{
+    padding:24px 20px 24px;
+  }
+  .vo-hero h1{font-size:25px;margin-bottom:10px}
+  .vo-hero p{font-size:13.5px;line-height:1.65}
+
+  .vo-section{margin-top:26px}
+  .vo-section-head{margin-bottom:14px}
+  .vo-section-head h2{font-size:21px}
+  .vo-section-head p{font-size:13px}
+
+  .vo-tier-grid{grid-template-columns:1fr;gap:14px}
+  .vo-tier-media{aspect-ratio:16/10}
+  .vo-tier-body{padding:14px 15px 16px}
+  .vo-tier-body h3{font-size:17px}
+
+  .vo-custom-budget{
+    grid-template-columns:1fr;
+    padding:15px 16px;
+    gap:10px;
+  }
+
+  .vo-form-card{
+    margin-top:22px;
+    padding:20px 16px 22px;
+    border-radius:16px;
+  }
+  .vo-form-head{margin-bottom:16px;padding-bottom:12px}
+  .vo-form-head h2{font-size:21px}
+  .vo-field-row{grid-template-columns:1fr;gap:12px}
+  .vo-submit-row{display:grid;grid-template-columns:1fr;gap:10px}
+  .vo-submit-btn{width:100%}
+  .vo-privacy-note{text-align:center}
+
+  .vo-success-wrap{margin-top:16px}
+  .vo-success-banner{padding:22px 18px}
+  .vo-success-banner h1{font-size:22px}
+  .vo-success-body{padding:18px 18px 22px}
+  .vo-success-actions{display:grid;grid-template-columns:1fr}
 }

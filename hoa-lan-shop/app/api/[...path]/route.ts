@@ -54,6 +54,7 @@ async function handle(req:NextRequest){try{scheduleMediaMaintenance();
  if(route.startsWith('admin/orders/')&&method==='GET')return json(await shop.adminOrder(route.slice(13)));
  if(route.startsWith('admin/orders/')&&method==='PUT')return json(await shop.updateOrder(route.slice(13),input));
  if(route==='admin/vouchers'&&method==='GET')return json(await shop.adminVoucherOverview(Object.fromEntries(req.nextUrl.searchParams)));
+ if(route==='admin/vouchers/event-config'&&method==='PUT')return json(await shop.saveVoucherEventConfig(input));
  if(route==='admin/vouchers/types'&&method==='PUT')return json(await shop.saveVoucherType(input));
  if(route.startsWith('admin/vouchers/types/')&&method==='DELETE')return json(await shop.deleteVoucherType(decodeURIComponent(route.slice('admin/vouchers/types/'.length))));
  if(route==='admin/vouchers/issue'&&method==='POST')return json(await shop.issueVoucher(input),201);
