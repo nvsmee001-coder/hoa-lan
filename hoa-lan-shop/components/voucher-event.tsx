@@ -117,14 +117,15 @@ export function VoucherEventClient({
 
   const brandLabel=eventConfig.brandName||'Van Orchids';
   const pageTitle=eventConfig.headline||'Voucher dành cho bạn';
+  const backdropSrc=eventConfig.heroImage||'/images/white.webp';
 
   return (
     <div className="vo-page">
       <div className="vo-bg" aria-hidden="true">
-        {eventConfig.heroImage&&!bgFailed&&(
+        {backdropSrc&&!bgFailed&&(
           <img
             className="vo-bg-img"
-            src={eventConfig.heroImage}
+            src={backdropSrc}
             alt=""
             onError={()=>setBgFailed(true)}
           />
@@ -136,11 +137,11 @@ export function VoucherEventClient({
         <header className="vo-header">
           <div className="vo-header-inner">
             <a className="vo-brand" href="/">
-              <span className="vo-brand-emblem"><Flower2 size={17} strokeWidth={1.6}/></span>
+              <Flower2 size={20} strokeWidth={1.6}/>
               <span className="vo-brand-text">{brandLabel}</span>
             </a>
             <a className="vo-store-link" href="/">
-              <Store size={14}/>
+              <Store size={15}/>
               <span>Xem mẫu chậu lan</span>
             </a>
           </div>
@@ -152,35 +153,33 @@ export function VoucherEventClient({
           </div>
 
           {submitted?(
-            <div className="vo-success-wrap">
-              <section className="vo-success-card" aria-live="polite">
-                <div className="vo-success-banner">
-                  <div className="vo-success-badge"><CheckCircle2 size={22}/></div>
-                  <h2>Đã nhận đăng ký của bạn</h2>
-                  <p>Chuyên viên {brandLabel} sẽ duyệt và gửi mã voucher riêng qua Zalo hoặc số điện thoại bạn vừa đăng ký.</p>
+            <section className="vo-success-wrap" aria-live="polite">
+              <div className="vo-success-head">
+                <CheckCircle2 className="vo-success-icon" size={28}/>
+                <div>
+                  <h2>Đã nhận đăng ký nhận voucher</h2>
+                  <p>Cửa hàng sẽ duyệt thông tin và gửi mã voucher riêng qua Zalo hoặc số điện thoại bạn vừa đăng ký.</p>
                 </div>
-                <div className="vo-success-body">
-                  <div className="vo-code-box">
-                    <div>
-                      <small>Mã hồ sơ đăng ký</small>
-                      <strong>{submitted.code}</strong>
-                    </div>
-                    <span className="vo-code-status">Đang duyệt gửi mã ưu đãi</span>
-                  </div>
-                  <dl className="vo-dl">
-                    <div><dt>Người liên hệ</dt><dd>{submitted.name}</dd></div>
-                    <div><dt>Số điện thoại / Zalo</dt><dd>{submitted.phone}</dd></div>
-                    {submitted.organization&&<div><dt>Đơn vị / công ty</dt><dd>{submitted.organization}</dd></div>}
-                    <div><dt>Mốc nhu cầu</dt><dd>{submitted.budgetLabel||(submitted.desiredAmount!=null?money(submitted.desiredAmount):'—')}</dd></div>
-                  </dl>
-                  <ContactActions shop={shop} code={submitted.code} compact/>
-                  <div className="vo-success-actions">
-                    <a className="vo-btn-primary" href="/">Xem bộ sưu tập chậu lan</a>
-                    <button type="button" className="vo-btn-secondary" onClick={resetForm}>Đăng ký thêm</button>
-                  </div>
+              </div>
+              <div className="vo-code-line">
+                <div>
+                  <small>Mã hồ sơ đăng ký</small>
+                  <strong>{submitted.code}</strong>
                 </div>
-              </section>
-            </div>
+                <span className="vo-code-status">Đang chờ cửa hàng cấp mã</span>
+              </div>
+              <dl className="vo-dl">
+                <div><dt>Người liên hệ</dt><dd>{submitted.name}</dd></div>
+                <div><dt>Số điện thoại / Zalo</dt><dd>{submitted.phone}</dd></div>
+                {submitted.organization&&<div><dt>Đơn vị / công ty</dt><dd>{submitted.organization}</dd></div>}
+                <div><dt>Mốc nhu cầu</dt><dd>{submitted.budgetLabel||(submitted.desiredAmount!=null?money(submitted.desiredAmount):'—')}</dd></div>
+              </dl>
+              <ContactActions shop={shop} code={submitted.code} compact/>
+              <div className="vo-success-actions">
+                <a className="vo-btn-primary" href="/">Xem bộ sưu tập chậu lan</a>
+                <button type="button" className="vo-btn-secondary" onClick={resetForm}>Đăng ký thêm</button>
+              </div>
+            </section>
           ):(
             <form className="vo-workspace" onSubmit={onSubmit}>
               <section aria-labelledby="vo-budget-heading">
@@ -232,8 +231,8 @@ export function VoucherEventClient({
 
               <section className="vo-form-col" aria-labelledby="vo-contact-heading">
                 <div className="vo-form-head">
-                  <h2 className="vo-col-title" id="vo-contact-heading">Thông tin nhận mã voucher</h2>
-                  {effectiveLabel&&<span className="vo-recap-chip">{effectiveLabel}</span>}
+                  <h2 className="vo-col-title" id="vo-contact-heading">Thông tin đăng ký nhận voucher</h2>
+                  {effectiveLabel&&<span className="vo-recap-text">{effectiveLabel}</span>}
                 </div>
 
                 <div className="vo-fields">
@@ -261,7 +260,7 @@ export function VoucherEventClient({
                         maxLength={30}
                         autoComplete="tel"
                         pattern={phonePattern}
-                        placeholder="Số nhận mã voucher"
+                        placeholder="Số Zalo / điện thoại liên hệ"
                         value={phone}
                         onChange={e=>setPhone(e.target.value)}
                       />
@@ -298,7 +297,7 @@ export function VoucherEventClient({
                 {error&&<p className="vo-error" role="alert">{error}</p>}
 
                 <button type="submit" className="vo-submit-btn" disabled={sending}>
-                  {sending?<><LoaderCircle size={17} className="spin"/>Đang gửi đăng ký…</>:'Nhận mã voucher'}
+                  {sending?<><LoaderCircle size={17} className="spin"/>Đang gửi đăng ký…</>:'Đăng ký nhận voucher'}
                 </button>
               </section>
             </form>

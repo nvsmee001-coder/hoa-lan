@@ -27,7 +27,7 @@
     eyebrow: '',
     headline: 'Voucher dành cho bạn',
     subtitle: '',
-    heroImage: '/images/voucher/hero-orchid.jpg',
+    heroImage: '/images/white.webp',
     tiers: [
       {
         id: 'tier_compact',
